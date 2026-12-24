@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Messo Admin — Supplier Hub</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans + Noto Sans Devanagari -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Firebase JS SDK v10.12.2 Compat via CDN -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            messo: {
+              primary: '#9F2089',
+              dark: '#7A1669',
+              pink: '#F43397',
+              blush: '#FDF2FA',
+              tint: '#FCE4F1',
+              emerald: '#038D63',
+              emeraldTint: '#E6F7F1',
+              bg: '#F8F9FA'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans Devanagari"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F8F9FA;
+      color: #1F2937;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.36s ease-in-out; }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+    .video-embed-box {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%;
+      background: #111827;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .video-embed-box.reel-ratio {
+      padding-bottom: 125%;
+      max-height: 420px;
+    }
+    .video-embed-box iframe,
+    .video-embed-box video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="bg-messo-bg text-gray-800 antialiased">
+
+  <!-- ==================== 1. 4-DIGIT PIN LOCK GATE ==================== -->
+  <div id="pinGate" class="fixed inset-0 z-50 bg-gradient-to-br from-messo-blush via-white to-pink-50 flex flex-col items-center justify-center p-5">
+    <div class="w-full max-w-xs bg-white rounded-3xl shadow-xl border border-pink-100 p-6 text-center">
+      <!-- Brand Logo -->
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-messo-primary to-messo-pink flex items-center justify-center shadow-md mb-3">
+        <span class="text-white font-extrabold text-3xl leading-none">M</span>
+      </div>
+      <h1 class="text-lg font-extrabold text-gray-900">Messo Admin</h1>
+      <p class="text-[11px] font-medium text-gray-500 mb-5">Supplier Hub • 4-Digit PIN डालें</p>
+
+      <!-- PIN Dots -->
+      <div id="pinDotsContainer" class="flex items-center justify-center gap-4 mb-2">
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-primary/40 bg-transparent transition-all"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-primary/40 bg-transparent transition-all"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-primary/40 bg-transparent transition-all"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-primary/40 bg-transparent transition-all"></span>
+      </div>
+      <p id="pinErrorMsg" class="text-[11px] font-semibold text-red-600 min-h-[18px] mb-3"></p>
+
+      <!-- Numeric Keypad -->
+      <div class="grid grid-cols-3 gap-2.5 max-w-[230px] mx-auto">
+        <button onclick="pinPress('1')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">1</button>
+        <button onclick="pinPress('2')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">2</button>
+        <button onclick="pinPress('3')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">3</button>
+        <button onclick="pinPress('4')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">4</button>
+        <button onclick="pinPress('5')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">5</button>
+        <button onclick="pinPress('6')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">6</button>
+        <button onclick="pinPress('7')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">7</button>
+        <button onclick="pinPress('8')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">8</button>
+        <button onclick="pinPress('9')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">9</button>
+        <button onclick="pinClear()" class="h-12 rounded-2xl bg-gray-100 hover:bg-gray-200 active:scale-95 text-xs font-bold text-gray-600 transition">Clear</button>
+        <button onclick="pinPress('0')" class="h-12 rounded-2xl bg-gray-50 hover:bg-messo-tint active:scale-95 text-lg font-bold text-gray-800 border border-gray-200 transition">0</button>
+        <button onclick="pinBackspace()" class="h-12 rounded-2xl bg-gray-100 hover:bg-gray-200 active:scale-95 text-sm font-bold text-gray-700 flex items-center justify-center transition" aria-label="Backspace">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414-6.414a2 2 0 011.414-.586H19a2 2 0 012 2v10a2 2 0 01-2 2h-8.172a2 2 0 01-1.414-.586L3 12z"/></svg>
+        </button>
+      </div>
+      <p class="text-[10px] text-gray-400 mt-4">Default PIN: <span class="font-bold text-gray-500">1234</span> (Settings से बदल सकते हैं)</p>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN ADMIN APP SHELL ==================== -->
+  <div id="adminApp" class="hidden min-h-screen flex flex-col pb-24 md:pb-10">
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white border-b border-gray-200/80 shadow-xs">
+      <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-messo-primary to-messo-pink flex items-center justify-center shadow-sm shrink-0">
+            <span class="text-white font-extrabold text-xl leading-none">M</span>
+          </div>
+          <div class="leading-tight min-w-0">
+            <div class="text-sm sm:text-base font-extrabold text-gray-900 truncate">Messo Admin</div>
+            <div class="text-[10px] font-semibold text-messo-primary -mt-0.5">Supplier Hub</div>
+          </div>
+        </div>
+
+        <!-- Desktop Tab Switcher -->
+        <nav class="hidden md:flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
+          <button onclick="switchTab('products')" id="deskTab-products" class="desk-tab px-4 py-1.5 rounded-lg text-xs font-bold transition">Products</button>
+          <button onclick="switchTab('orders')" id="deskTab-orders" class="desk-tab px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            Orders
+            <span id="deskOrderBadge" class="hidden px-1.5 py-0.5 rounded-full bg-messo-pink text-white text-[10px] font-extrabold leading-none">0</span>
+          </button>
+          <button onclick="switchTab('settings')" id="deskTab-settings" class="desk-tab px-4 py-1.5 rounded-lg text-xs font-bold transition">Settings</button>
+        </nav>
+
+        <!-- Right Status + Lock -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="connBadge" onclick="openTroubleshootModal()"
+                  class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition bg-amber-50 text-amber-800 border-amber-200">
+            <span id="connDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="connLabel" class="truncate max-w-[125px] sm:max-w-none">Connecting...</span>
+          </button>
+
+          <button onclick="lockPanel()" title="Lock Admin Panel"
+                  class="w-9 h-9 rounded-xl bg-gray-100 hover:bg-messo-tint hover:text-messo-primary flex items-center justify-center text-gray-600 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Tab Container -->
+    <main class="max-w-5xl w-full mx-auto px-3 sm:px-5 pt-4 flex-1">
+
+      <!-- ==================== TAB 1: PRODUCTS ==================== -->
+      <section id="tab-products" class="space-y-4">
+        <!-- Dashboard Summary Strip -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div class="bg-white rounded-2xl p-3 border border-gray-100 shadow-xs">
+            <div class="text-[10px] sm:text-xs font-semibold text-gray-500">Total Products</div>
+            <div id="statTotalProducts" class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-0.5">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-3 border border-gray-100 shadow-xs">
+            <div class="text-[10px] sm:text-xs font-semibold text-gray-500">Active (लाइव)</div>
+            <div id="statActiveProducts" class="text-xl sm:text-2xl font-extrabold text-messo-emerald mt-0.5">0</div>
+          </div>
+          <div onclick="switchTab('orders')" class="bg-white rounded-2xl p-3 border border-pink-100 shadow-xs cursor-pointer hover:border-messo-primary transition">
+            <div class="text-[10px] sm:text-xs font-semibold text-messo-primary">Pending Orders</div>
+            <div id="statPendingOrders" class="text-xl sm:text-2xl font-extrabold text-messo-primary mt-0.5">0</div>
+          </div>
+        </div>
+
+        <!-- Toolbar: Search + Add Product Button -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z"/>
+            </svg>
+            <input id="prodSearchInput" type="search" placeholder="Search products (प्रोडक्ट खोजें)..."
+                   oninput="renderAdminProducts()"
+                   class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="prodCatFilter" onchange="renderAdminProducts()"
+                    class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 focus:border-messo-primary outline-none">
+              <option value="All">All Categories</option>
+              <option value="Kitchen & Home">Kitchen & Home</option>
+              <option value="Toys & Wood">Toys & Wood</option>
+              <option value="Storage & Racks">Storage & Racks</option>
+              <option value="Decor">Decor</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Fashion">Fashion</option>
+              <option value="Other">Other</option>
+            </select>
+            <button onclick="openProductForm()"
+                    class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white text-xs sm:text-sm font-extrabold shadow-md hover:opacity-95 active:scale-[0.98] transition whitespace-nowrap flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span>Add Product</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State (Zero Dummy Products) -->
+        <div id="prodEmptyState" class="hidden bg-white rounded-3xl border border-dashed border-pink-200 p-8 sm:p-10 text-center">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-messo-blush text-messo-primary flex items-center justify-center">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+          <h2 class="text-base font-extrabold text-gray-900">अभी कोई प्रोडक्ट नहीं जोड़ा गया है</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-1 mb-5">अपना पहला प्रोडक्ट फ़ोटो और वीडियो लिंक के साथ जोड़ें — वह तुरंत ग्राहक स्टोर पर लाइव दिखेगा।</p>
+          <button onclick="openProductForm()"
+                  class="px-6 py-3 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white font-extrabold text-sm shadow-md hover:opacity-95 transition">
+            + Add Product (पहला प्रोडक्ट जोड़ें)
+          </button>
+        </div>
+
+        <!-- Products List Grid -->
+        <div id="adminProductList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- ==================== TAB 2: ORDERS & UTR VERIFICATION ==================== -->
+      <section id="tab-orders" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-gray-900">Orders & UTR Verification</h2>
+            <p class="text-[11px] text-gray-500">ग्राहकों के 12-अंक UTR देखकर पेमेंट Verify करें</p>
+          </div>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div id="orderFilterBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="setOrderFilter('All')" data-of="All" class="of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap">All</button>
+          <button onclick="setOrderFilter('Pending')" data-of="Pending" class="of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap">Pending</button>
+          <button onclick="setOrderFilter('Verified')" data-of="Verified" class="of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap">Verified</button>
+          <button onclick="setOrderFilter('Shipped')" data-of="Shipped" class="of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap">Shipped</button>
+          <button onclick="setOrderFilter('Delivered')" data-of="Delivered" class="of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap">Delivered</button>
+        </div>
+
+        <!-- Empty Orders State -->
+        <div id="ordersEmptyState" class="hidden bg-white rounded-3xl border border-gray-100 p-10 text-center">
+          <div class="text-4xl mb-3">🧾</div>
+          <h3 class="text-sm font-extrabold text-gray-900">अभी कोई ऑर्डर नहीं आया है</h3>
+          <p class="text-xs text-gray-500 mt-1">जैसे ही ग्राहक स्टोर से ऑर्डर करेंगे, उनकी डिटेल और UTR नंबर यहाँ लाइव दिखेंगे।</p>
+        </div>
+
+        <!-- Orders List -->
+        <div id="adminOrdersList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 3: SETTINGS ==================== -->
+      <section id="tab-settings" class="hidden space-y-4 max-w-2xl mx-auto">
+
+        <!-- Card A: UPI Payment Settings -->
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-messo-emeraldTint text-messo-emerald flex items-center justify-center font-extrabold text-base">₹</div>
+            <div>
+              <h2 class="text-sm font-extrabold text-gray-900">UPI Payment Settings</h2>
+              <p class="text-[11px] text-gray-500">पेमेंट सीधे आपके UPI अकाउंट में आएगा</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Payee Name (ग्राहकों को दिखने वाला नाम)</label>
+              <input id="setPayeeName" type="text" placeholder="Messo Store"
+                     oninput="updateTestQrPreview()"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">UPI ID *</label>
+              <input id="setUpiId" type="text" placeholder="e.g. yourname@ybl"
+                     oninput="updateTestQrPreview()"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm font-mono focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Store Name</label>
+              <input id="setStoreName" type="text" placeholder="Messo"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Shipping Charge (₹)</label>
+              <input id="setShipping" type="number" min="0" placeholder="0"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-gray-700 mb-1">Support WhatsApp Number (Optional)</label>
+              <input id="setWhatsapp" type="tel" maxlength="12" inputmode="numeric" placeholder="e.g. 9876543210"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+          </div>
+
+          <!-- Live ₹1 Test QR Box -->
+          <div id="testQrBox" class="hidden p-4 rounded-2xl bg-messo-blush border border-pink-100 flex flex-col sm:flex-row items-center gap-4">
+            <div class="bg-white p-2.5 rounded-2xl border border-pink-200 shadow-xs shrink-0">
+              <img id="testQrImg" src="" alt="₹1 Test UPI QR" class="w-32 h-32 object-contain" />
+            </div>
+            <div class="text-center sm:text-left space-y-2 flex-1">
+              <div class="text-xs font-extrabold text-messo-dark">₹1 Test QR Code (जाँच के लिए)</div>
+              <p class="text-[11px] text-gray-600">PhonePe / GPay / Paytm से स्कैन करके देख लें कि आपका सही नाम और अकाउंट दिख रहा है या नहीं।</p>
+              <a id="testUpiLink" href="#" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-messo-emerald text-white text-xs font-bold hover:bg-emerald-700 transition">
+                Test ₹1 UPI Link ↗
+              </a>
+            </div>
+          </div>
+
+          <button onclick="saveStoreSettings()"
+                  class="w-full py-3 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white font-extrabold text-sm shadow-md hover:opacity-95 transition">
+            Save Store & UPI Settings (सेव करें)
+          </button>
+        </div>
+
+        <!-- Card B: Security / Admin PIN -->
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-xs p-4 sm:p-5 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-messo-tint text-messo-primary flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-gray-900">Security / Admin PIN</h2>
+              <p class="text-[11px] text-gray-500">4-अंकों का लॉगिन पिन बदलें</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Current PIN</label>
+              <input id="pinCurrentInput" type="password" maxlength="4" inputmode="numeric" placeholder="****"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-center tracking-[0.4em] font-bold focus:border-messo-primary outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">New 4-Digit PIN</label>
+              <input id="pinNewInput" type="password" maxlength="4" inputmode="numeric" placeholder="****"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-center tracking-[0.4em] font-bold focus:border-messo-primary outline-none" />
+            </div>
+          </div>
+          <button onclick="changeAdminPin()"
+                  class="w-full py-2.5 rounded-xl bg-gray-900 text-white font-bold text-xs hover:bg-gray-800 transition">
+            Update Admin PIN
+          </button>
+        </div>
+
+        <!-- Card C: Firebase Cloud Sync -->
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-xs p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-extrabold">🔥</div>
+              <div>
+                <h2 class="text-sm font-extrabold text-gray-900">Firebase Cloud Sync</h2>
+                <p class="text-[11px] text-gray-500">Project: <span id="activeProjectId" class="font-bold text-gray-800">messo-6463e</span></p>
+              </div>
+            </div>
+            <button onclick="testFirebaseConnection()"
+                    class="px-3 py-1.5 rounded-xl bg-messo-blush text-messo-primary border border-pink-200 text-xs font-bold hover:bg-pink-100 transition">
+              Test Connection
+            </button>
+          </div>
+
+          <div id="fbTestResult" class="hidden p-3 rounded-xl text-xs font-semibold border"></div>
+
+          <!-- Recommended Firestore Rules -->
+          <details class="bg-gray-50 rounded-2xl border border-gray-200 p-3">
+            <summary class="text-xs font-bold text-gray-700 cursor-pointer">Firestore Security Rules (रेफ़रेंस के लिए देखें)</summary>
+            <div class="mt-2 space-y-2">
+              <pre id="rulesSnippet" class="text-[10px] bg-gray-900 text-emerald-300 p-3 rounded-xl overflow-x-auto leading-relaxed">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /products/{doc} { allow read, write: if true; }
+    match /orders/{doc} { allow read, write: if true; }
+    match /settings/{doc} { allow read, write: if true; }
+  }
+}</pre>
+              <button onclick="copyText(document.getElementById('rulesSnippet').textContent, 'Rules कॉपी हो गए!')"
+                      class="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-[11px] font-bold text-gray-700 hover:border-messo-primary">
+                Copy Rules
+              </button>
+            </div>
+          </details>
+
+          <!-- Advanced Custom Config -->
+          <details class="bg-gray-50 rounded-2xl border border-gray-200 p-3">
+            <summary class="text-xs font-bold text-gray-700 cursor-pointer">Advanced: Custom Firebase Config</summary>
+            <div class="mt-2 space-y-2">
+              <textarea id="customFbConfig" rows="4" placeholder='{"apiKey":"...","projectId":"..."}'
+                        class="w-full p-2.5 rounded-xl border border-gray-300 text-[11px] font-mono bg-white focus:border-messo-primary outline-none"></textarea>
+              <div class="flex gap-2">
+                <button onclick="applyCustomFirebaseConfig()" class="flex-1 py-2 rounded-xl bg-messo-primary text-white text-xs font-bold">Apply Config</button>
+                <button onclick="resetFirebaseConfig()" class="flex-1 py-2 rounded-xl bg-white border border-gray-300 text-gray-700 text-xs font-bold">Reset to messo-6463e</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Card D: Data Tools -->
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-xs p-4 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-gray-900">Data Backup (JSON)</h2>
+            <p class="text-[11px] text-gray-500">अपने सभी प्रोडक्ट और ऑर्डर डाउनलोड करें</p>
+          </div>
+          <button onclick="exportBackupJson()"
+                  class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-extrabold transition shrink-0">
+            Export JSON
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button (Mobile Products Tab) -->
+    <button id="fabAddProduct" onclick="openProductForm()"
+            class="md:hidden fixed bottom-20 right-4 z-30 w-14 h-14 rounded-2xl bg-gradient-to-br from-messo-primary to-messo-pink text-white shadow-xl flex items-center justify-center active:scale-95 transition"
+            aria-label="Add Product">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+    </button>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 flex items-center justify-around py-2 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+      <button onclick="switchTab('products')" id="mobTab-products" class="mob-tab flex flex-col items-center gap-0.5 px-4 py-1 text-[11px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <span>Products</span>
+      </button>
+      <button onclick="switchTab('orders')" id="mobTab-orders" class="mob-tab flex flex-col items-center gap-0.5 px-4 py-1 text-[11px] font-bold relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span>Orders</span>
+        <span id="mobOrderBadge" class="hidden absolute top-0 right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-messo-pink text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+      </button>
+      <button onclick="switchTab('settings')" id="mobTab-settings" class="mob-tab flex flex-col items-center gap-0.5 px-4 py-1 text-[11px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== 3. ADD / EDIT PRODUCT MODAL ==================== -->
+  <div id="productFormModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-[2px] animate-fade-in">
+    <div class="absolute inset-0" onclick="closeProductForm()"></div>
+    <div class="relative w-full md:max-w-2xl bg-white rounded-t-3xl md:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <!-- Header -->
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10">
+        <h2 id="pfModalTitle" class="text-sm font-extrabold text-gray-900">Add New Product</h2>
+        <button onclick="closeProductForm()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Form Scroll Body -->
+      <div class="overflow-y-auto flex-1 p-4 space-y-4">
+        <input type="hidden" id="pfId" />
+
+        <!-- Title & Category -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-gray-700 mb-1">Product Title / Name *</label>
+            <input id="pfTitle" type="text" placeholder="e.g. 5-Tier Rotating Kitchen Rack"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Category</label>
+            <select id="pfCategory" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:border-messo-primary outline-none">
+              <option value="Kitchen & Home">Kitchen & Home</option>
+              <option value="Toys & Wood">Toys & Wood</option>
+              <option value="Storage & Racks">Storage & Racks</option>
+              <option value="Decor">Decor</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Fashion">Fashion</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Prices & Auto Discount -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Offer Price (₹) *</label>
+            <input id="pfPrice" type="number" min="1" inputmode="numeric" placeholder="399" oninput="updateDiscountCalc()"
+                   class="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold focus:border-messo-primary outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">MRP (₹)</label>
+            <input id="pfMrp" type="number" min="0" inputmode="numeric" placeholder="1299" oninput="updateDiscountCalc()"
+                   class="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary outline-none" />
+          </div>
+          <div class="flex flex-col justify-end">
+            <div id="pfDiscountBadge" class="h-[42px] rounded-xl bg-messo-emeraldTint text-messo-emerald border border-emerald-200 flex items-center justify-center text-xs font-extrabold">
+              0% OFF
+            </div>
+          </div>
+        </div>
+
+        <!-- MULTI-PHOTO UPLOAD (Up to 5 compressed photos) -->
+        <div class="p-3.5 rounded-2xl bg-messo-blush/60 border border-pink-100 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-extrabold text-gray-900">Product Photos (अधिकतम 5 फ़ोटो)</h3>
+              <p class="text-[10px] text-gray-500">ऑटो-कंप्रेस होकर सुरक्षित सेव होंगी</p>
+            </div>
+            <div class="text-right">
+              <div id="pfSizeLabel" class="text-[10px] font-extrabold text-messo-emerald">0 KB / 850 KB</div>
+              <div class="w-20 h-1.5 bg-gray-200 rounded-full overflow-hidden mt-0.5">
+                <div id="pfSizeBar" class="h-full bg-messo-emerald transition-all" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <label class="px-3.5 py-2 rounded-xl bg-messo-primary text-white text-xs font-bold cursor-pointer hover:bg-messo-dark transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span>Gallery से चुनें</span>
+              <input id="pfFileInput" type="file" accept="image/*" multiple class="hidden" onchange="handleGalleryUpload(event)" />
+            </label>
+            <div class="flex-1 min-w-[180px] flex gap-1.5">
+              <input id="pfImgUrlInput" type="url" placeholder="या Image HTTPS URL पेस्ट करें"
+                     class="flex-1 px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs focus:border-messo-primary outline-none" />
+              <button type="button" onclick="addImageByUrl()" class="px-3 py-2 rounded-xl bg-white border border-messo-primary text-messo-primary text-xs font-bold hover:bg-messo-tint">Add</button>
+            </div>
+          </div>
+
+          <!-- Uploaded Photos Grid -->
+          <div id="pfPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- PRODUCT VIDEO URL + LIVE PREVIEW DIRECTLY BELOW PHOTOS -->
+        <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200 space-y-2.5">
+          <div>
+            <label class="block text-xs font-extrabold text-gray-900 mb-1">Product Video URL (Instagram Reel / YouTube / MP4)</label>
+            <input id="pfVideoUrl" type="url" placeholder="https://www.instagram.com/reel/... या YouTube लिंक"
+                   oninput="renderFormVideoPreview(this.value)"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-gray-200 text-xs focus:border-messo-primary outline-none" />
+          </div>
+          <div id="pfVideoPreviewBox" class="hidden"></div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Short Description (प्रोडक्ट की जानकारी)</label>
+          <textarea id="pfDesc" rows="3" placeholder="Size, material, features..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary outline-none"></textarea>
+        </div>
+
+        <!-- Stock, Delivery, Rating & Active Toggle -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Stock Qty</label>
+            <input id="pfStock" type="number" min="0" value="50"
+                   class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-messo-primary outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Delivery Text</label>
+            <input id="pfDelivery" type="text" value="Free Delivery"
+                   class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-messo-primary outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Rating</label>
+            <input id="pfRating" type="number" min="1" max="5" step="0.1" value="4.5"
+                   class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-messo-primary outline-none" />
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between p-3 rounded-2xl bg-gray-50 border border-gray-200 cursor-pointer">
+          <div>
+            <div class="text-xs font-extrabold text-gray-900">Active (स्टोर पर लाइव दिखाएँ)</div>
+            <div class="text-[10px] text-gray-500">बंद करने पर यह ग्राहकों को नहीं दिखेगा</div>
+          </div>
+          <input id="pfActive" type="checkbox" checked class="w-5 h-5 accent-messo-primary" />
+        </label>
+      </div>
+
+      <!-- Sticky Footer Actions -->
+      <div class="p-3 bg-white border-t border-gray-100 flex items-center gap-2.5 sticky bottom-0">
+        <button type="button" onclick="closeProductForm()"
+                class="px-4 py-3 rounded-xl bg-gray-100 text-gray-700 font-bold text-xs hover:bg-gray-200 transition">
+          Cancel
+        </button>
+        <button id="pfSaveBtn" type="button" onclick="saveProduct()"
+                class="flex-1 py-3 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white font-extrabold text-sm shadow-md hover:opacity-95 transition">
+          Save & Publish Product
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. CUSTOMER PREVIEW MODAL ==================== -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-[2px] animate-fade-in">
+    <div class="absolute inset-0" onclick="closePreviewModal()"></div>
+    <div class="relative w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <span class="px-2.5 py-0.5 rounded-full bg-messo-blush text-messo-primary text-[11px] font-extrabold">Customer Preview</span>
+        <button onclick="closePreviewModal()" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="previewModalBody" class="overflow-y-auto flex-1 p-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. TROUBLESHOOT MODAL ==================== -->
+  <div id="troubleshootModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fade-in">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-gray-900">Firebase Connection Status</h3>
+        <button onclick="document.getElementById('troubleshootModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">✕</button>
+      </div>
+      <div id="tsStatusDetail" class="text-xs p-3 rounded-2xl border"></div>
+      <div class="text-xs text-gray-600 space-y-1.5 bg-gray-50 p-3.5 rounded-2xl border border-gray-200">
+        <div class="font-bold text-gray-900">अगर Local Mode या Sync Error दिखे तो:</div>
+        <ol class="list-decimal list-inside space-y-1 text-[11px]">
+          <li>Firebase Console में अपना प्रोजेक्ट <b>messo-6463e</b> खोलें।</li>
+          <li><b>Build → Firestore Database → Create database</b> चालू करें।</li>
+          <li><b>Rules</b> टैब में जाकर <b>Settings → Firestore Rules</b> वाला कोड पेस्ट करके Publish करें।</li>
+        </ol>
+      </div>
+      <button onclick="testFirebaseConnection(); document.getElementById('troubleshootModal').classList.add('hidden'); switchTab('settings');"
+              class="w-full py-2.5 rounded-xl bg-messo-primary text-white text-xs font-extrabold">
+        Check in Settings
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastBox" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-gray-900 text-white text-xs font-bold shadow-xl max-w-[90vw] text-center"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /* ============================================================
+       1. PRE-EMBEDDED FIREBASE CONFIG (messo-6463e)
+       ============================================================ */
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyARjXRvHgyeWFWp-CpBtzfoToT1f3dTYrs",
+      authDomain: "messo-6463e.firebaseapp.com",
+      projectId: "messo-6463e",
+      storageBucket: "messo-6463e.firebasestorage.app",
+      messagingSenderId: "936985578750",
+      appId: "1:936985578750:web:bac53e412ae467cc5829af",
+      measurementId: "G-HHFXD8ESKM"
+    };
+
+    const LS_PRODUCTS = 'messo_admin_products_v1';
+    const LS_ORDERS = 'messo_admin_orders_v1';
+    const LS_SETTINGS = 'messo_admin_settings_v1';
+    const LS_FB_CONFIG = 'messo_admin_fb_config_v1';
+
+    let db = null;
+    let firebaseConnected = false;
+    let lastSyncError = '';
+    let activeConfig = { ...DEFAULT_FIREBASE_CONFIG };
+
+    let products = [];
+    let orders = [];
+    let orderFilter = 'All';
+    let currentTab = 'products';
+    let formImages = []; // Base64 or HTTPS URLs
+    let previewImages = [];
+    let previewImgIdx = 0;
+
+    let pinEntered = '';
+    let storeSettings = {
+      storeName: 'Messo',
+      payeeName: 'Messo Store',
+      upiId: '',
+      shippingCharge: 0,
+      whatsappNumber: '',
+      adminPin: '1234'
+    };
+
+    /* ============================================================
+       2. UTILITIES (XSS SAFE, LOCALSTORAGE, TOAST, COPY)
+       ============================================================ */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function readLS(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) { return fallback; }
+    }
+
+    function writeLS(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function copyText(text, msg = 'Copied!') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(msg);
+      } catch (e) {
+        showToast('कॉपी नहीं हो सका');
+      }
+    }
+
+    function formatINR(n) {
+      return '₹' + (Number(n) || 0).toLocaleString('en-IN');
+    }
+
+    function isSafeImageUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      const t = url.trim();
+      return t.startsWith('https://') || t.startsWith('http://') || t.startsWith('data:image/');
+    }
+
+    function isSafeHttpUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      const t = url.trim();
+      return t.startsWith('https://') || t.startsWith('http://');
+    }
+
+    /* ============================================================
+       3. PIN LOCK GATE LOGIC
+       ============================================================ */
+    function renderPinDots() {
+      const dots = document.querySelectorAll('.pin-dot');
+      dots.forEach((dot, idx) => {
+        if (idx < pinEntered.length) {
+          dot.classList.add('bg-messo-primary', 'border-messo-primary', 'scale-110');
+          dot.classList.remove('bg-transparent');
+        } else {
+          dot.classList.remove('bg-messo-primary', 'border-messo-primary', 'scale-110');
+          dot.classList.add('bg-transparent');
+        }
+      });
+    }
+
+    function pinPress(digit) {
+      if (pinEntered.length >= 4) return;
+      document.getElementById('pinErrorMsg').textContent = '';
+      pinEntered += digit;
+      renderPinDots();
+
+      if (pinEntered.length === 4) {
+        const correctPin = String(storeSettings.adminPin || '1234');
+        if (pinEntered === correctPin) {
+          setTimeout(() => {
+            document.getElementById('pinGate').classList.add('hidden');
+            document.getElementById('adminApp').classList.remove('hidden');
+            pinEntered = '';
+            renderPinDots();
+          }, 120);
+        } else {
+          const dotsWrap = document.getElementById('pinDotsContainer');
+          dotsWrap.classList.add('animate-shake');
+          document.getElementById('pinErrorMsg').textContent = 'गलत PIN! कृपया फिर कोशिश करें।';
+          setTimeout(() => {
+            dotsWrap.classList.remove('animate-shake');
+            pinEntered = '';
+            renderPinDots();
+          }, 420);
+        }
+      }
+    }
+
+    function pinBackspace() {
+      pinEntered = pinEntered.slice(0, -1);
+      renderPinDots();
+    }
+
+    function pinClear() {
+      pinEntered = '';
+      document.getElementById('pinErrorMsg').textContent = '';
+      renderPinDots();
+    }
+
+    function lockPanel() {
+      pinEntered = '';
+      renderPinDots();
+      document.getElementById('pinErrorMsg').textContent = '';
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('pinGate').classList.remove('hidden');
+    }
+
+    /* ============================================================
+       4. FIREBASE INITIALIZATION & REAL-TIME LISTENERS
+       ============================================================ */
+    function setConnBadge(mode, text) {
+      const badge = document.getElementById('connBadge');
+      const dot = document.getElementById('connDot');
+      const label = document.getElementById('connLabel');
+      label.textContent = text;
+      if (mode === 'live') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition bg-messo-emeraldTint text-messo-emerald border-emerald-200';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      } else if (mode === 'error') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition bg-red-50 text-red-700 border-red-200';
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      } else {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition bg-amber-50 text-amber-800 border-amber-200';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      }
+    }
+
+    function initFirebase() {
+      const savedCustom = readLS(LS_FB_CONFIG, null);
+      activeConfig = savedCustom && savedCustom.projectId ? savedCustom : { ...DEFAULT_FIREBASE_CONFIG };
+      document.getElementById('activeProjectId').textContent = activeConfig.projectId || 'messo-6463e';
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(activeConfig);
+        }
+        db = firebase.firestore();
+        subscribeAll();
+      } catch (err) {
+        firebaseConnected = false;
+        lastSyncError = err.message || String(err);
+        setConnBadge('local', 'Local Mode');
+        console.warn('Firebase init failed:', err);
+      }
+    }
+
+    function subscribeAll() {
+      if (!db) return;
+
+      // Products Listener
+      db.collection('products').onSnapshot(
+        (snap) => {
+          firebaseConnected = true;
+          lastSyncError = '';
+          setConnBadge('live', `Live: ${activeConfig.projectId}`);
+          const list = [];
+          snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+          list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+          products = list;
+          writeLS(LS_PRODUCTS, products);
+          renderAdminProducts();
+          updateStats();
+        },
+        (err) => {
+          firebaseConnected = false;
+          lastSyncError = err.code || err.message || 'Permission denied';
+          setConnBadge('error', 'Sync Error');
+          console.warn('Products snapshot error:', err);
+        }
+      );
+
+      // Orders Listener
+      db.collection('orders').onSnapshot(
+        (snap) => {
+          const list = [];
+          snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+          list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+          orders = list;
+          writeLS(LS_ORDERS, orders);
+          renderOrders();
+          updateStats();
+        },
+        (err) => {
+          console.warn('Orders snapshot error:', err);
+        }
+      );
+
+      // Settings Listener
+      db.collection('settings').doc('store').onSnapshot(
+        (doc) => {
+          if (doc.exists) {
+            const d = doc.data() || {};
+            storeSettings = {
+              storeName: d.storeName || 'Messo',
+              payeeName: d.payeeName || 'Messo Store',
+              upiId: d.upiId || '',
+              shippingCharge: Number(d.shippingCharge) || 0,
+              whatsappNumber: d.whatsappNumber || '',
+              adminPin: d.adminPin ? String(d.adminPin) : (storeSettings.adminPin || '1234')
+            };
+            writeLS(LS_SETTINGS, storeSettings);
+            populateSettingsInputs();
+          }
+        },
+        (err) => {
+          console.warn('Settings snapshot error:', err);
+        }
+      );
+    }
+
+    function openTroubleshootModal() {
+      const box = document.getElementById('tsStatusDetail');
+      if (firebaseConnected) {
+        box.className = 'text-xs p-3 rounded-2xl border bg-messo-emeraldTint border-emerald-200 text-messo-emerald font-semibold';
+        box.textContent = `✅ Connected live to Cloud Firestore project: ${activeConfig.projectId}`;
+      } else {
+        box.className = 'text-xs p-3 rounded-2xl border bg-amber-50 border-amber-200 text-amber-900 font-semibold';
+        box.textContent = `⚠️ Local Mode active. Error: ${lastSyncError || 'Database not yet reachable'}`;
+      }
+      document.getElementById('troubleshootModal').classList.remove('hidden');
+    }
+
+    async function testFirebaseConnection() {
+      const box = document.getElementById('fbTestResult');
+      box.classList.remove('hidden');
+      box.className = 'p-3 rounded-xl text-xs font-semibold border bg-gray-50 border-gray-200 text-gray-600';
+      box.textContent = 'Checking connection...';
+      try {
+        if (!db) throw new Error('Firestore initialized नहीं है');
+        await db.collection('products').limit(1).get();
+        firebaseConnected = true;
+        setConnBadge('live', `Live: ${activeConfig.projectId}`);
+        box.className = 'p-3 rounded-xl text-xs font-semibold border bg-messo-emeraldTint border-emerald-200 text-messo-emerald';
+        box.textContent = `✅ Success! ${activeConfig.projectId} से लाइव कनेक्शन चालू है।`;
+      } catch (err) {
+        firebaseConnected = false;
+        lastSyncError = err.code || err.message;
+        setConnBadge('error', 'Sync Error');
+        box.className = 'p-3 rounded-xl text-xs font-semibold border bg-red-50 border-red-200 text-red-700';
+        box.textContent = `❌ Error (${lastSyncError}): Firestore Database चालू करें और Security Rules चेक करें।`;
+      }
+    }
+
+    function applyCustomFirebaseConfig() {
+      try {
+        const parsed = JSON.parse(document.getElementById('customFbConfig').value.trim());
+        if (!parsed.apiKey || !parsed.projectId) {
+          return showToast('सही JSON config (apiKey और projectId) डालें');
+        }
+        writeLS(LS_FB_CONFIG, parsed);
+        showToast('Config सेव हुई! पेज रीलोड हो रहा है...');
+        setTimeout(() => location.reload(), 700);
+      } catch (e) {
+        showToast('गलत JSON फ़ॉर्मेट!');
+      }
+    }
+
+    function resetFirebaseConfig() {
+      localStorage.removeItem(LS_FB_CONFIG);
+      showToast('messo-6463e डिफ़ॉल्ट पर रीसेट हो रहा है...');
+      setTimeout(() => location.reload(), 700);
+    }
+
+    /* ============================================================
+       5. NAVIGATION & DASHBOARD STATS
+       ============================================================ */
+    function switchTab(tab) {
+      currentTab = tab;
+      ['products', 'orders', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const dt = document.getElementById(`deskTab-${t}`);
+        if (dt) {
+          dt.className = t === tab
+            ? 'desk-tab px-4 py-1.5 rounded-lg text-xs font-bold transition bg-white text-messo-primary shadow-xs flex items-center gap-1.5'
+            : 'desk-tab px-4 py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:text-gray-900 flex items-center gap-1.5';
+        }
+        const mt = document.getElementById(`mobTab-${t}`);
+        if (mt) {
+          mt.className = t === tab
+            ? 'mob-tab flex flex-col items-center gap-0.5 px-4 py-1 text-[11px] font-extrabold text-messo-primary relative'
+            : 'mob-tab flex flex-col items-center gap-0.5 px-4 py-1 text-[11px] font-semibold text-gray-500 relative';
+        }
+      });
+      document.getElementById('fabAddProduct').classList.toggle('hidden', tab !== 'products');
+    }
+
+    function updateStats() {
+      const total = products.length;
+      const active = products.filter(p => p.active !== false).length;
+      const pending = orders.filter(o => /pending/i.test(o.status || 'Pending')).length;
+
+      document.getElementById('statTotalProducts').textContent = total;
+      document.getElementById('statActiveProducts').textContent = active;
+      document.getElementById('statPendingOrders').textContent = pending;
+
+      const dbadge = document.getElementById('deskOrderBadge');
+      const mbadge = document.getElementById('mobOrderBadge');
+      [dbadge, mbadge].forEach(b => {
+        if (!b) return;
+        b.textContent = pending;
+        b.classList.toggle('hidden', pending === 0);
+      });
+    }
+
+    /* ============================================================
+       6. PRODUCTS MANAGEMENT & MULTI-PHOTO AUTO-COMPRESSION
+       ============================================================ */
+    function renderAdminProducts() {
+      const q = (document.getElementById('prodSearchInput').value || '').trim().toLowerCase();
+      const cat = document.getElementById('prodCatFilter').value;
+      const listEl = document.getElementById('adminProductList');
+      const emptyEl = document.getElementById('prodEmptyState');
+
+      if (products.length === 0) {
+        emptyEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const filtered = products.filter(p => {
+        const mc = cat === 'All' || (p.category || '') === cat;
+        if (!mc) return false;
+        if (!q) return true;
+        return `${p.title || ''} ${p.name || ''} ${p.category || ''}`.toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full text-center py-8 text-xs font-semibold text-gray-500 bg-white rounded-2xl border border-gray-100">कोई मिलता-जुलता प्रोडक्ट नहीं मिला।</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(p => {
+        const cover = (Array.isArray(p.images) && p.images[0]) || p.image || 'https://placehold.co/200x200/FCE4F1/9F2089?text=Messo';
+        const price = Number(p.price) || 0;
+        const mrp = Number(p.mrp) || 0;
+        const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+        const hasVid = p.videoUrl && isSafeHttpUrl(p.videoUrl);
+        const isActive = p.active !== false;
+
+        return `
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-xs p-3 flex flex-col gap-3">
+            <div class="flex gap-3">
+              <div class="relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border border-gray-100 shrink-0">
+                <img src="${escapeHtml(cover)}" alt="" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/200x200/FCE4F1/9F2089?text=M'" />
+                ${hasVid ? `<span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] font-bold">▶ Video</span>` : ''}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-messo-blush text-messo-primary text-[10px] font-bold truncate">${escapeHtml(p.category || 'Store')}</span>
+                  <button onclick="toggleProductActive('${escapeHtml(p.id)}')"
+                          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 transition ${isActive ? 'bg-messo-emeraldTint text-messo-emerald' : 'bg-gray-200 text-gray-600'}">
+                    ${isActive ? '● Active' : '○ Hidden'}
+                  </button>
+                </div>
+                <h3 class="text-xs sm:text-sm font-bold text-gray-900 line-clamp-2 mt-1">${escapeHtml(p.title || p.name || 'Product')}</h3>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                  <span class="text-sm font-extrabold text-gray-900">${formatINR(price)}</span>
+                  ${mrp > price ? `<span class="text-[11px] text-gray-400 line-through">${formatINR(mrp)}</span>` : ''}
+                  ${off > 0 ? `<span class="text-[10px] font-extrabold text-messo-emerald">${off}% off</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100">
+              <button onclick="openPreviewModal('${escapeHtml(p.id)}')" class="py-1.5 rounded-xl bg-messo-blush text-messo-primary text-[11px] font-bold hover:bg-pink-100 transition">Preview</button>
+              <button onclick="openProductForm('${escapeHtml(p.id)}')" class="py-1.5 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-bold hover:bg-gray-200 transition">Edit</button>
+              <button onclick="deleteProduct('${escapeHtml(p.id)}')" class="py-1.5 rounded-xl bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100 transition">Delete</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openProductForm(productId = '') {
+      const modal = document.getElementById('productFormModal');
+      const titleEl = document.getElementById('pfModalTitle');
+      document.getElementById('pfId').value = '';
+      document.getElementById('pfTitle').value = '';
+      document.getElementById('pfCategory').value = 'Kitchen & Home';
+      document.getElementById('pfPrice').value = '';
+      document.getElementById('pfMrp').value = '';
+      document.getElementById('pfVideoUrl').value = '';
+      document.getElementById('pfDesc').value = '';
+      document.getElementById('pfStock').value = '50';
+      document.getElementById('pfDelivery').value = 'Free Delivery';
+      document.getElementById('pfRating').value = '4.5';
+      document.getElementById('pfActive').checked = true;
+      formImages = [];
+
+      if (productId) {
+        const p = products.find(x => x.id === productId);
+        if (p) {
+          titleEl.textContent = 'Edit Product';
+          document.getElementById('pfId').value = p.id;
+          document.getElementById('pfTitle').value = p.title || p.name || '';
+          document.getElementById('pfCategory').value = p.category || 'Kitchen & Home';
+          document.getElementById('pfPrice').value = p.price || '';
+          document.getElementById('pfMrp').value = p.mrp || '';
+          document.getElementById('pfVideoUrl').value = p.videoUrl || '';
+          document.getElementById('pfDesc').value = p.description || '';
+          document.getElementById('pfStock').value = p.stock !== undefined ? p.stock : 50;
+          document.getElementById('pfDelivery').value = p.deliveryText || 'Free Delivery';
+          document.getElementById('pfRating').value = p.rating || 4.5;
+          document.getElementById('pfActive').checked = p.active !== false;
+          if (Array.isArray(p.images) && p.images.length > 0) {
+            formImages = [...p.images];
+          } else if (p.image) {
+            formImages = [p.image];
+          }
+        }
+      } else {
+        titleEl.textContent = 'Add New Product';
+      }
+
+      updateDiscountCalc();
+      renderFormPhotos();
+      renderFormVideoPreview(document.getElementById('pfVideoUrl').value);
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeProductForm() {
+      document.getElementById('productFormModal').classList.add('hidden');
+      document.getElementById('pfVideoPreviewBox').innerHTML = '';
+      document.body.style.overflow = '';
+    }
+
+    function updateDiscountCalc() {
+      const price = Number(document.getElementById('pfPrice').value) || 0;
+      const mrp = Number(document.getElementById('pfMrp').value) || 0;
+      const badge = document.getElementById('pfDiscountBadge');
+      if (mrp > price && price > 0) {
+        const off = Math.round(((mrp - price) / mrp) * 100);
+        badge.textContent = `${off}% OFF`;
+      } else {
+        badge.textContent = '0% OFF';
+      }
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 640;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.58));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleGalleryUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const remaining = 5 - formImages.length;
+      if (remaining <= 0) {
+        event.target.value = '';
+        return showToast('अधिकतम 5 फ़ोटो ही जोड़ सकते हैं');
+      }
+      showToast('फ़ोटो कंप्रेस हो रही हैं...');
+      for (const file of files.slice(0, remaining)) {
+        try {
+          const dataUrl = await compressImageFile(file);
+          formImages.push(dataUrl);
+        } catch (err) {
+          console.warn('Compress error:', err);
+        }
+      }
+      event.target.value = '';
+      renderFormPhotos();
+    }
+
+    function addImageByUrl() {
+      const inp = document.getElementById('pfImgUrlInput');
+      const url = inp.value.trim();
+      if (!isSafeImageUrl(url)) return showToast('सही HTTPS image URL डालें');
+      if (formImages.length >= 5) return showToast('अधिकतम 5 फ़ोटो जोड़ सकते हैं');
+      formImages.push(url);
+      inp.value = '';
+      renderFormPhotos();
+    }
+
+    function moveFormImage(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= formImages.length) return;
+      [formImages[idx], formImages[target]] = [formImages[target], formImages[idx]];
+      renderFormPhotos();
+    }
+
+    function removeFormImage(idx) {
+      formImages.splice(idx, 1);
+      renderFormPhotos();
+    }
+
+    function renderFormPhotos() {
+      const grid = document.getElementById('pfPhotosGrid');
+      const sizeBytes = formImages.reduce((acc, s) => acc + (s ? s.length : 0), 0);
+      const sizeKB = Math.round(sizeBytes / 1024);
+      const pct = Math.min(100, Math.round((sizeKB / 850) * 100));
+
+      const label = document.getElementById('pfSizeLabel');
+      const bar = document.getElementById('pfSizeBar');
+      label.textContent = `${sizeKB} KB / 850 KB`;
+      bar.style.width = pct + '%';
+      if (sizeKB > 750) {
+        label.className = 'text-[10px] font-extrabold text-red-600';
+        bar.className = 'h-full bg-red-500 transition-all';
+      } else if (sizeKB > 450) {
+        label.className = 'text-[10px] font-extrabold text-amber-600';
+        bar.className = 'h-full bg-amber-500 transition-all';
+      } else {
+        label.className = 'text-[10px] font-extrabold text-messo-emerald';
+        bar.className = 'h-full bg-messo-emerald transition-all';
+      }
+
+      if (formImages.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-4 text-[11px] text-gray-500 bg-white rounded-xl border border-dashed border-gray-300">अभी कोई फ़ोटो नहीं चुनी गई है</div>`;
+        return;
+      }
+
+      grid.innerHTML = formImages.map((src, i) => `
+        <div class="relative rounded-xl overflow-hidden border ${i === 0 ? 'border-messo-primary ring-2 ring-messo-tint' : 'border-gray-200'} bg-white aspect-square group">
+          <img src="${escapeHtml(src)}" alt="" class="w-full h-full object-cover" />
+          ${i === 0 ? `<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-messo-primary text-white text-[9px] font-bold">Cover</span>` : ''}
+          <button type="button" onclick="removeFormImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow">✕</button>
+          <div class="absolute bottom-1 left-1 right-1 flex justify-between gap-1">
+            <button type="button" onclick="moveFormImage(${i}, -1)" ${i === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] disabled:opacity-30">◀</button>
+            <button type="button" onclick="moveFormImage(${i}, 1)" ${i === formImages.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] disabled:opacity-30">▶</button>
+          </div>
+        </div>`).join('');
+    }
+
+    /* ============================================================
+       7. VIDEO EMBED BUILDER (Instagram Reel, YouTube, MP4)
+       ============================================================ */
+    function buildVideoHtml(rawUrl) {
+      if (!rawUrl || !isSafeHttpUrl(rawUrl)) return '';
+      const url = rawUrl.trim();
+
+      if (/\.(mp4|webm|mov)(\?.*)?$/i.test(url)) {
+        return `<div class="video-embed-box"><video controls playsinline preload="metadata" src="${escapeHtml(url)}"></video></div>`;
+      }
+
+      const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,15})/);
+      if (ytMatch && ytMatch[1]) {
+        const isShort = /shorts\//i.test(url);
+        return `<div class="video-embed-box ${isShort ? 'reel-ratio' : ''}">
+                  <iframe src="https://www.youtube.com/embed/${escapeHtml(ytMatch[1])}?rel=0" allowfullscreen loading="lazy"></iframe>
+                </div>`;
+      }
+
+      const igMatch = url.match(/instagram\.com\/(reel|p)\/([A-Za-z0-9_-]+)/i);
+      if (igMatch && igMatch[1] && igMatch[2]) {
+        return `<div class="space-y-2">
+                  <div class="video-embed-box reel-ratio bg-white border border-gray-200">
+                    <iframe src="https://www.instagram.com/${escapeHtml(igMatch[1].toLowerCase())}/${escapeHtml(igMatch[2])}/embed/" allowfullscreen scrolling="no" loading="lazy"></iframe>
+                  </div>
+                  <div class="text-center">
+                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white text-[11px] font-bold">
+                      Open on Instagram ↗
+                    </a>
+                  </div>
+                </div>`;
+      }
+
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-messo-primary text-white text-xs font-bold">
+                वीडियो खोलें ↗
+              </a>`;
+    }
+
+    function renderFormVideoPreview(url) {
+      const box = document.getElementById('pfVideoPreviewBox');
+      if (!url || !isSafeHttpUrl(url)) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = buildVideoHtml(url);
+    }
+
+    async function saveProduct() {
+      const title = document.getElementById('pfTitle').value.trim();
+      const price = Number(document.getElementById('pfPrice').value) || 0;
+      const mrp = Number(document.getElementById('pfMrp').value) || price;
+      if (!title) return showToast('कृपया Product Title लिखें');
+      if (price <= 0) return showToast('कृपया सही Offer Price लिखें');
+
+      const btn = document.getElementById('pfSaveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const id = document.getElementById('pfId').value || ('p_' + Date.now());
+      const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+      const existing = products.find(x => x.id === id);
+
+      const data = {
+        title: title,
+        name: title,
+        category: document.getElementById('pfCategory').value,
+        price: price,
+        mrp: mrp,
+        discount: discount,
+        description: document.getElementById('pfDesc').value.trim(),
+        images: formImages,
+        image: formImages[0] || '',
+        videoUrl: document.getElementById('pfVideoUrl').value.trim(),
+        deliveryText: document.getElementById('pfDelivery').value.trim() || 'Free Delivery',
+        stock: Number(document.getElementById('pfStock').value) || 0,
+        rating: Number(document.getElementById('pfRating').value) || 4.5,
+        active: document.getElementById('pfActive').checked,
+        createdAt: existing ? (Number(existing.createdAt) || Date.now()) : Date.now(),
+        updatedAt: Date.now()
+      };
+
+      try {
+        if (db) {
+          await db.collection('products').doc(id).set(data);
+        }
+        showToast('✅ प्रोडक्ट सफलतापूर्वक सेव हो गया!');
+      } catch (err) {
+        console.warn('Firestore product save fallback:', err);
+        showToast('⚠️ Local Mode में सेव हुआ (Firestore Rules चेक करें)');
+      }
+
+      // Always keep local cache synced
+      const idx = products.findIndex(x => x.id === id);
+      if (idx >= 0) products[idx] = { id, ...data };
+      else products.unshift({ id, ...data });
+      writeLS(LS_PRODUCTS, products);
+      renderAdminProducts();
+      updateStats();
+
+      btn.disabled = false;
+      btn.textContent = 'Save & Publish Product';
+      closeProductForm();
+    }
+
+    async function toggleProductActive(id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      const next = p.active === false;
+      p.active = next;
+      p.updatedAt = Date.now();
+      try {
+        if (db) await db.collection('products').doc(id).update({ active: next, updatedAt: Date.now() });
+      } catch (e) {}
+      writeLS(LS_PRODUCTS, products);
+      renderAdminProducts();
+      updateStats();
+      showToast(next ? 'प्रोडक्ट लाइव हो गया' : 'प्रोडक्ट छिपा दिया गया');
+    }
+
+    async function deleteProduct(id) {
+      const ok = window.confirm('क्या आप इस प्रोडक्ट को हटाना चाहते हैं?');
+      if (!ok) return;
+      try {
+        if (db) await db.collection('products').doc(id).delete();
+      } catch (e) {}
+      products = products.filter(x => x.id !== id);
+      writeLS(LS_PRODUCTS, products);
+      renderAdminProducts();
+      updateStats();
+      showToast('प्रोडक्ट हटा दिया गया');
+    }
+
+    /* ============================================================
+       8. CUSTOMER PREVIEW MODAL
+       ============================================================ */
+    function openPreviewModal(id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      previewImages = (Array.isArray(p.images) && p.images.length > 0) ? p.images : (p.image ? [p.image] : ['https://placehold.co/600x600/FCE4F1/9F2089?text=Messo']);
+      previewImgIdx = 0;
+
+      const price = Number(p.price) || 0;
+      const mrp = Number(p.mrp) || 0;
+      const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+      const body = document.getElementById('previewModalBody');
+      body.innerHTML = `
+        <div class="relative aspect-square bg-gray-50 rounded-2xl overflow-hidden border border-gray-100">
+          <img id="pvMainImg" src="${escapeHtml(previewImages[0])}" class="w-full h-full object-contain" />
+          ${previewImages.length > 1 ? `
+            <button onclick="stepPreviewImg(-1)" class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center">‹</button>
+            <button onclick="stepPreviewImg(1)" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center">›</button>
+          ` : ''}
+        </div>
+        ${p.videoUrl ? `
+          <div class="p-3 rounded-2xl bg-gray-50 border border-gray-200 space-y-2">
+            <div class="text-xs font-extrabold text-gray-800">▶ Product Video</div>
+            ${buildVideoHtml(p.videoUrl)}
+          </div>
+        ` : ''}
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-messo-blush text-messo-primary text-[10px] font-bold">${escapeHtml(p.category || 'Store')}</span>
+          <h3 class="text-base font-bold text-gray-900 mt-1">${escapeHtml(p.title || p.name)}</h3>
+          <div class="flex items-baseline gap-2 mt-1.5">
+            <span class="text-2xl font-extrabold text-gray-900">${formatINR(price)}</span>
+            ${mrp > price ? `<span class="text-sm text-gray-400 line-through">${formatINR(mrp)}</span>` : ''}
+            ${off > 0 ? `<span class="px-2 py-0.5 rounded bg-messo-emeraldTint text-messo-emerald text-xs font-extrabold">${off}% OFF</span>` : ''}
+          </div>
+          <p class="text-xs text-gray-600 mt-3 whitespace-pre-line leading-relaxed">${escapeHtml(p.description || '')}</p>
+        </div>`;
+
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function stepPreviewImg(dir) {
+      previewImgIdx = (previewImgIdx + dir + previewImages.length) % previewImages.length;
+      document.getElementById('pvMainImg').src = previewImages[previewImgIdx];
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.add('hidden');
+      document.getElementById('previewModalBody').innerHTML = '';
+    }
+
+    /* ============================================================
+       9. ORDERS & UTR PAYMENT VERIFICATION
+       ============================================================ */
+    function setOrderFilter(status) {
+      orderFilter = status;
+      document.querySelectorAll('.of-btn').forEach(b => {
+        const active = b.dataset.of === status;
+        b.className = active
+          ? 'of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap bg-messo-primary text-white border-messo-primary'
+          : 'of-btn px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap bg-white text-gray-600 border-gray-200';
+      });
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const listEl = document.getElementById('adminOrdersList');
+      const emptyEl = document.getElementById('ordersEmptyState');
+
+      const filtered = orders.filter(o => {
+        if (orderFilter === 'All') return true;
+        const st = (o.status || 'Pending').toLowerCase();
+        return st.includes(orderFilter.toLowerCase());
+      });
+
+      if (filtered.length === 0) {
+        emptyEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = filtered.map(o => {
+        const oid = o.orderId || o.id;
+        const st = o.status || 'Pending Verification';
+        let stCls = 'bg-amber-100 text-amber-800';
+        if (/verif|confirm/i.test(st)) stCls = 'bg-emerald-100 text-emerald-800';
+        else if (/ship/i.test(st)) stCls = 'bg-blue-100 text-blue-800';
+        else if (/deliver/i.test(st)) stCls = 'bg-green-100 text-green-900';
+        else if (/cancel/i.test(st)) stCls = 'bg-red-100 text-red-700';
+
+        const dt = o.createdAt ? new Date(Number(o.createdAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+        const phone = String(o.phone || '').replace(/\D/g, '');
+
+        return `
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-xs p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-messo-primary">${escapeHtml(oid)}</div>
+                <div class="text-[10px] text-gray-400">${escapeHtml(dt)}</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${stCls}">${escapeHtml(st)}</span>
+            </div>
+
+            <div class="text-xs space-y-1 bg-gray-50 p-3 rounded-xl border border-gray-100">
+              <div class="font-bold text-gray-900">${escapeHtml(o.productTitle || 'Product')} <span class="text-gray-500">× ${escapeHtml(o.quantity || 1)}</span></div>
+              <div class="flex items-center justify-between">
+                <span class="text-gray-500">Total Paid (${escapeHtml(o.paymentMethod || 'UPI')}):</span>
+                <span class="text-sm font-extrabold text-gray-900">${formatINR(o.totalAmount || o.price || 0)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1.5 mt-1 border-t border-gray-200/70">
+                <span class="text-[11px] font-bold text-gray-600">UTR: <span class="font-mono text-gray-900">${escapeHtml(o.utr || '—')}</span></span>
+                ${o.utr ? `<button onclick="copyText('${escapeHtml(o.utr)}', 'UTR कॉपी हो गया!')" class="px-2 py-0.5 rounded bg-white border border-gray-300 text-[10px] font-bold text-gray-700">Copy</button>` : ''}
+              </div>
+            </div>
+
+            <div class="text-xs text-gray-700 space-y-0.5">
+              <div class="font-bold text-gray-900">${escapeHtml(o.customerName || 'Customer')}</div>
+              <div>${escapeHtml(o.address || '')}, ${escapeHtml(o.city || '')} — ${escapeHtml(o.pincode || '')}</div>
+              ${phone ? `
+                <div class="flex items-center gap-2 pt-1.5">
+                  <a href="tel:${phone}" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-800 text-[11px] font-bold">📞 Call</a>
+                  <a href="https://wa.me/${phone.length === 10 ? '91' + phone : phone}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">WhatsApp</a>
+                </div>` : ''}
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-gray-100">
+              <button onclick="updateOrderStatus('${escapeHtml(o.id)}', 'Verified')" class="py-1.5 rounded-lg bg-messo-emeraldTint text-messo-emerald text-[10px] font-extrabold hover:bg-emerald-100">Verify Payment</button>
+              <button onclick="updateOrderStatus('${escapeHtml(o.id)}', 'Shipped')" class="py-1.5 rounded-lg bg-blue-50 text-blue-700 text-[10px] font-extrabold hover:bg-blue-100">Mark Shipped</button>
+              <button onclick="updateOrderStatus('${escapeHtml(o.id)}', 'Delivered')" class="py-1.5 rounded-lg bg-green-50 text-green-800 text-[10px] font-extrabold hover:bg-green-100">Delivered</button>
+              <button onclick="updateOrderStatus('${escapeHtml(o.id)}', 'Cancelled')" class="py-1.5 rounded-lg bg-red-50 text-red-600 text-[10px] font-extrabold hover:bg-red-100">Cancel</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function updateOrderStatus(id, newStatus) {
+      try {
+        if (db) await db.collection('orders').doc(id).update({ status: newStatus, updatedAt: Date.now() });
+      } catch (e) {}
+      const o = orders.find(x => x.id === id);
+      if (o) o.status = newStatus;
+      writeLS(LS_ORDERS, orders);
+      renderOrders();
+      updateStats();
+      showToast(`Order status: ${newStatus}`);
+    }
+
+    /* ============================================================
+       10. SETTINGS, LIVE ₹1 TEST QR & PIN CHANGE
+       ============================================================ */
+    function populateSettingsInputs() {
+      document.getElementById('setStoreName').value = storeSettings.storeName || 'Messo';
+      document.getElementById('setPayeeName').value = storeSettings.payeeName || 'Messo Store';
+      document.getElementById('setUpiId').value = storeSettings.upiId || '';
+      document.getElementById('setShipping').value = storeSettings.shippingCharge || 0;
+      document.getElementById('setWhatsapp').value = storeSettings.whatsappNumber || '';
+      updateTestQrPreview();
+    }
+
+    function updateTestQrPreview() {
+      const upiId = document.getElementById('setUpiId').value.trim();
+      const payee = document.getElementById('setPayeeName').value.trim() || 'Messo Store';
+      const box = document.getElementById('testQrBox');
+      if (!upiId || !upiId.includes('@')) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const uri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}&am=1&cu=INR&tn=MessoTest`;
+      document.getElementById('testQrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(uri)}`;
+      document.getElementById('testUpiLink').href = uri;
+    }
+
+    async function saveStoreSettings() {
+      const upiId = document.getElementById('setUpiId').value.trim();
+      if (upiId && !upiId.includes('@')) {
+        return showToast('कृपया सही UPI ID डालें (जैसे name@ybl)');
+      }
+      storeSettings = {
+        ...storeSettings,
+        storeName: document.getElementById('setStoreName').value.trim() || 'Messo',
+        payeeName: document.getElementById('setPayeeName').value.trim() || 'Messo Store',
+        upiId: upiId,
+        shippingCharge: Number(document.getElementById('setShipping').value) || 0,
+        whatsappNumber: document.getElementById('setWhatsapp').value.trim()
+      };
+      writeLS(LS_SETTINGS, storeSettings);
+      try {
+        if (db) await db.collection('settings').doc('store').set(storeSettings, { merge: true });
+        showToast('✅ UPI & Store Settings सेव हो गईं!');
+      } catch (e) {
+        showToast('⚠️ Local Mode में सेव हुईं');
+      }
+      updateTestQrPreview();
+    }
+
+    async function changeAdminPin() {
+      const cur = document.getElementById('pinCurrentInput').value.trim();
+      const next = document.getElementById('pinNewInput').value.trim();
+      if (cur !== String(storeSettings.adminPin || '1234')) {
+        return showToast('Current PIN गलत है!');
+      }
+      if (!/^\d{4}$/.test(next)) {
+        return showToast('नया PIN बिल्कुल 4 अंकों का होना चाहिए');
+      }
+      storeSettings.adminPin = next;
+      writeLS(LS_SETTINGS, storeSettings);
+      try {
+        if (db) await db.collection('settings').doc('store').set({ adminPin: next }, { merge: true });
+      } catch (e) {}
+      document.getElementById('pinCurrentInput').value = '';
+      document.getElementById('pinNewInput').value = '';
+      showToast('✅ Admin PIN बदल गया!');
+    }
+
+    function exportBackupJson() {
+      const payload = { exportedAt: new Date().toISOString(), products, orders };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `messo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Backup JSON डाउनलोड हो गया');
+    }
+
+    /* ============================================================
+       11. BOOTSTRAP APP
+       ============================================================ */
+    window.addEventListener('DOMContentLoaded', () => {
+      // Load local cache instantly
+      const savedSettings = readLS(LS_SETTINGS, null);
+      if (savedSettings) storeSettings = { ...storeSettings, ...savedSettings };
+      products = readLS(LS_PRODUCTS, []);
+      orders = readLS(LS_ORDERS, []);
+
+      populateSettingsInputs();
+      switchTab('products');
+      setOrderFilter('All');
+      renderAdminProducts();
+      renderOrders();
+      updateStats();
+
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
