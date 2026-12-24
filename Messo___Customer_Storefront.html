@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Messo — Online Shopping</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- QRCode.js for dynamic UPI QR code -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            messo: {
+              primary: '#9F2089',
+              dark: '#7D186B',
+              pink: '#F43397',
+              tint: '#FDE8F7',
+              soft: '#FCF2FA',
+              bg: '#F2F3F7',
+              border: '#E5E7EB',
+              green: '#038D63',
+              mint: '#E6F6F1',
+              text: '#2C2C3A',
+              sub: '#616173',
+              muted: '#8B8BA3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #F2F3F7;
+      color: #2C2C3A;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+    .hero-gradient {
+      background: linear-gradient(135deg, #9F2089 0%, #D9267B 58%, #F43397 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- STICKY HEADER (CUSTOMER ONLY)                             -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-40 bg-white border-b border-messo-border shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+        <!-- Messo Wordmark -->
+        <button onclick="resetFilters()" class="flex items-center gap-2 text-left shrink-0">
+          <div class="w-9 h-9 rounded-xl hero-gradient flex items-center justify-center text-white font-display font-extrabold text-xl shadow-sm">
+            m
+          </div>
+          <div class="leading-tight">
+            <h1 id="header-brand" class="font-display font-extrabold text-xl sm:text-2xl tracking-tight text-messo-primary leading-none">
+              Messo
+            </h1>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="sync-label" class="text-[10px] font-medium text-messo-sub">Syncing...</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Desktop Search -->
+        <div class="hidden md:flex flex-1 max-w-xl mx-2">
+          <div class="relative w-full">
+            <svg class="w-4 h-4 text-messo-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+            <input
+              id="search-desktop"
+              type="text"
+              oninput="handleSearch(this.value)"
+              placeholder="Search products by name or category..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-messo-bg border border-messo-border focus:border-messo-primary focus:bg-white text-sm text-messo-text placeholder-messo-muted outline-none transition"
+            />
+          </div>
+        </div>
+
+        <!-- Right Header Actions: My Orders & Cart -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button
+            onclick="openMyOrders()"
+            class="min-h-[40px] px-2.5 sm:px-3 rounded-xl hover:bg-messo-soft text-messo-text font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition"
+            aria-label="My Orders"
+          >
+            <svg class="w-5 h-5 text-messo-primary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/>
+            </svg>
+            <span class="hidden sm:inline">My Orders</span>
+          </button>
+
+          <button
+            onclick="toggleCartDrawer(true)"
+            class="relative min-h-[40px] px-3 rounded-xl bg-messo-soft border border-[#F5C6EC] hover:bg-messo-tint text-messo-primary font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+            aria-label="Cart"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m12-9l2 9M9 22a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z"/>
+            </svg>
+            <span class="hidden sm:inline">Cart</span>
+            <span id="cart-badge" class="min-w-[20px] h-5 px-1.5 rounded-full bg-messo-primary text-white text-[11px] font-extrabold flex items-center justify-center">
+              0
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Search Bar -->
+      <div class="md:hidden mt-2.5">
+        <div class="relative">
+          <svg class="w-4 h-4 text-messo-muted absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+          <input
+            id="search-mobile"
+            type="text"
+            oninput="handleSearch(this.value)"
+            placeholder="Search products on Messo..."
+            class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-messo-bg border border-[#E5CFE1] focus:border-messo-primary focus:bg-white text-sm text-messo-text placeholder-messo-muted outline-none transition"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- MAIN STOREFRONT CONTENT                                   -->
+  <!-- ========================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- Promotional Hero Banner -->
+    <section class="hero-gradient rounded-2xl shadow-md overflow-hidden text-white p-5 sm:p-7">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold">
+            ✨ Welcome to Messo
+          </span>
+          <h2 class="font-display font-extrabold text-xl sm:text-3xl leading-tight">
+            Welcome to Messo • Easy Online Ordering
+          </h2>
+          <p class="text-xs sm:text-sm text-white/90">
+            Free Delivery • 7-Day Easy Returns • Instant Payment via <strong>GPay / PhonePe / Paytm</strong>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span class="px-3 py-1.5 rounded-xl bg-white/20 text-xs font-bold">Google Pay</span>
+          <span class="px-3 py-1.5 rounded-xl bg-white/20 text-xs font-bold">PhonePe</span>
+          <span class="px-3 py-1.5 rounded-xl bg-white/20 text-xs font-bold">Paytm</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust Strip -->
+    <section class="bg-white rounded-2xl border border-messo-border p-3 grid grid-cols-3 gap-2 shadow-sm text-center">
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-1.5">
+        <span class="w-8 h-8 rounded-full bg-messo-tint text-messo-primary flex items-center justify-center text-sm font-bold shrink-0">↩</span>
+        <span class="text-[11px] sm:text-xs font-bold text-meesho-text">7-Day Returns</span>
+      </div>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-1.5 border-x border-messo-border px-1">
+        <span class="w-8 h-8 rounded-full bg-messo-mint text-messo-green flex items-center justify-center text-sm font-bold shrink-0">🚚</span>
+        <span class="text-[11px] sm:text-xs font-bold text-meesho-text">Free Delivery</span>
+      </div>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-1.5">
+        <span class="w-8 h-8 rounded-full bg-messo-tint text-messo-pink flex items-center justify-center text-sm font-bold shrink-0">✓</span>
+        <span class="text-[11px] sm:text-xs font-bold text-meesho-text">Verified UPI</span>
+      </div>
+    </section>
+
+    <!-- Auto-Generated Category Filter Pills (shown when products exist) -->
+    <section id="category-bar" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></section>
+
+    <!-- Section Header -->
+    <div id="catalog-header" class="hidden flex items-center justify-between">
+      <h2 class="font-display font-bold text-base sm:text-lg text-messo-text">
+        Products For You <span id="product-count" class="text-xs font-normal text-messo-sub">(0)</span>
+      </h2>
+      <select
+        id="sort-select"
+        onchange="handleSort(this.value)"
+        class="text-xs font-bold bg-white border border-messo-border rounded-xl px-3 py-1.5 outline-none focus:border-messo-primary"
+      >
+        <option value="newest">Newest</option>
+        <option value="price-asc">Price: Low to High</option>
+        <option value="price-desc">Price: High to Low</option>
+        <option value="rating">Top Rated</option>
+      </select>
+    </div>
+
+    <!-- Responsive 2-Column Mobile / 4-Column Desktop Product Grid -->
+    <section id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4"></section>
+
+    <!-- Clean Empty State (Zero Dummy Products) -->
+    <div id="empty-state" class="bg-white rounded-2xl border border-messo-border p-10 sm:p-14 text-center space-y-3 shadow-sm">
+      <div class="w-16 h-16 rounded-2xl bg-messo-tint text-messo-primary flex items-center justify-center mx-auto">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+        </svg>
+      </div>
+      <h3 class="font-display font-extrabold text-lg text-messo-text">
+        No products listed yet — New products are coming soon!
+      </h3>
+      <p id="empty-sub-msg" class="text-xs sm:text-sm text-messo-sub max-w-md mx-auto">
+        Products added by the seller will appear here live in real time.
+      </p>
+      <button
+        onclick="manualRefresh()"
+        class="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-xl bg-messo-primary hover:bg-messo-dark text-white text-xs sm:text-sm font-bold shadow-sm transition"
+      >
+        <span>↻</span>
+        <span>Refresh Store</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Clean Customer Footer -->
+  <footer class="bg-white border-t border-messo-border mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+      <div>
+        <p class="font-display font-extrabold text-base text-messo-primary flex items-center justify-center sm:justify-start gap-2">
+          <span class="merchant-label">Messo</span>
+          <span class="px-2 py-0.5 rounded-full bg-messo-mint text-messo-green text-[10px] font-bold">✓ Verified Store</span>
+        </p>
+        <p class="text-xs text-messo-sub mt-0.5">Easy Online Ordering • Free Delivery • GPay / PhonePe / Paytm</p>
+      </div>
+      <div class="flex items-center gap-2 text-[11px] font-bold text-messo-sub">
+        <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border">Google Pay</span>
+        <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border">PhonePe</span>
+        <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border">Paytm</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- PRODUCT DETAIL MODAL (Photo + Video IMMEDIATELY Below)    -->
+  <!-- ========================================================= -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl max-h-[94vh] flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-4 py-3 border-b border-messo-border flex items-center justify-between shrink-0">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-messo-primary">Product Details</span>
+        <button onclick="closeProductModal()" class="w-9 h-9 rounded-full bg-messo-bg text-messo-text font-bold">✕</button>
+      </div>
+      <div id="product-modal-body" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <!-- Populated dynamically: Photo -> Video -> Details -->
+      </div>
+      <div class="p-3 border-t border-messo-border bg-white grid grid-cols-2 gap-2.5 shrink-0">
+        <button id="pm-add-btn" class="min-h-[46px] rounded-xl border-2 border-messo-primary bg-white text-messo-primary font-extrabold text-sm hover:bg-messo-soft transition">
+          Add to Cart
+        </button>
+        <button id="pm-buy-btn" class="min-h-[46px] rounded-xl bg-messo-primary hover:bg-messo-dark text-white font-extrabold text-sm shadow-sm transition">
+          Buy Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CART DRAWER                                               -->
+  <!-- ========================================================= -->
+  <div id="cart-drawer" class="hidden fixed inset-0 z-50 bg-black/50 flex justify-end">
+    <div class="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
+      <div class="px-4 py-3.5 border-b border-messo-border flex items-center justify-between">
+        <h3 class="font-display font-extrabold text-base text-messo-text">Shopping Cart</h3>
+        <button onclick="toggleCartDrawer(false)" class="w-9 h-9 rounded-full bg-messo-bg font-bold">✕</button>
+      </div>
+      <div id="cart-items-list" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div id="cart-footer" class="hidden p-4 border-t border-messo-border bg-messo-bg space-y-3">
+        <div class="bg-white rounded-xl border border-messo-border p-3 space-y-1.5 text-xs">
+          <div class="flex justify-between text-meesho-sub"><span>Delivery</span><span class="text-messo-green font-bold">FREE</span></div>
+          <div class="flex justify-between font-display font-extrabold text-sm text-messo-text pt-1.5 border-t border-messo-border">
+            <span>Order Total</span><span id="cart-total-display">₹0</span>
+          </div>
+        </div>
+        <button onclick="startCheckoutFromCart()" class="w-full min-h-[48px] rounded-xl bg-messo-primary hover:bg-messo-dark text-white font-extrabold text-sm shadow-sm transition">
+          Proceed to Checkout →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MY ORDERS MODAL                                           -->
+  <!-- ========================================================= -->
+  <div id="my-orders-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl max-h-[88vh] overflow-y-auto shadow-2xl animate-fade-up">
+      <div class="sticky top-0 bg-white border-b border-messo-border px-4 py-3 flex items-center justify-between">
+        <h3 class="font-display font-bold text-base text-messo-text">My Orders</h3>
+        <button onclick="closeModal('my-orders-modal')" class="w-9 h-9 rounded-full bg-messo-bg font-bold">✕</button>
+      </div>
+      <div id="my-orders-body" class="p-4 space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2-STEP CHECKOUT & 3-STEP PAYMENT VERIFICATION LOCK        -->
+  <!-- ========================================================= -->
+  <div id="checkout-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl max-h-[94vh] overflow-y-auto shadow-2xl animate-fade-up">
+      <div class="sticky top-0 z-10 bg-white border-b border-messo-border px-4 py-3 flex items-center justify-between">
+        <div>
+          <h3 class="font-display font-extrabold text-base text-messo-text">Secure Checkout</h3>
+          <p class="text-[11px] text-messo-sub">Free Delivery • Verified Merchant</p>
+        </div>
+        <button onclick="closeCheckoutModal()" class="w-9 h-9 rounded-full bg-messo-bg font-bold">✕</button>
+      </div>
+
+      <div id="ck-stepper" class="grid grid-cols-2 text-xs font-bold bg-messo-bg border-b border-messo-border">
+        <div id="ck-ind-1" class="py-2.5 text-center border-b-2 border-messo-primary text-messo-primary">1. Delivery Details</div>
+        <div id="ck-ind-2" class="py-2.5 text-center border-b-2 border-transparent text-messo-muted">2. UPI Payment</div>
+      </div>
+
+      <!-- STEP 1: Address Form -->
+      <form id="ck-step-1" onsubmit="goToPaymentStep(event)" class="p-4 sm:p-5 space-y-3">
+        <div class="bg-messo-soft border border-[#F5C6EC] rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-bold uppercase text-messo-primary">Order Total</p>
+            <p id="ck-s1-summary" class="text-xs text-messo-sub truncate max-w-[200px]"></p>
+          </div>
+          <p id="ck-s1-total" class="font-display font-extrabold text-xl text-messo-primary">₹0</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Full Name *</label>
+            <input id="ck-name" type="text" required minlength="2" placeholder="Enter your full name" class="w-full px-3.5 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">10-Digit Mobile *</label>
+            <input id="ck-phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required placeholder="9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Full Address *</label>
+          <input id="ck-address" type="text" required minlength="5" placeholder="House No., Street, Landmark" class="w-full px-3.5 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-bold mb-1">City *</label>
+            <input id="ck-city" type="text" required placeholder="City" class="w-full px-3 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">State *</label>
+            <input id="ck-state" type="text" required placeholder="State" class="w-full px-3 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">6-Digit Pincode *</label>
+            <input id="ck-pincode" type="tel" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="302001" class="w-full px-3 py-2.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+        </div>
+        <button type="submit" class="w-full min-h-[48px] rounded-xl bg-messo-primary hover:bg-messo-dark text-white font-extrabold text-sm shadow-sm transition">
+          Continue to Payment →
+        </button>
+      </form>
+
+      <!-- STEP 2: Direct UPI Payment & Strict 3-Step Verification Lock -->
+      <div id="ck-step-2" class="hidden p-4 sm:p-5 space-y-4">
+        <div class="bg-messo-soft border border-[#F5C6EC] rounded-2xl p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold text-meesho-sub">Pay to</p>
+            <p class="merchant-label font-display font-extrabold text-base text-messo-text">Messo</p>
+            <span class="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-full bg-messo-mint text-messo-green text-[10px] font-bold">✓ Verified Merchant</span>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] font-semibold text-messo-sub">Total Payable</p>
+            <p id="ck-s2-total" class="font-display font-extrabold text-2xl text-messo-primary">₹0</p>
+          </div>
+        </div>
+
+        <!-- Warning shown if Seller has not configured UPI ID in Admin yet -->
+        <div id="upi-missing-alert" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 text-center">
+          Online payment is being configured by the seller. Please try again shortly.
+        </div>
+
+        <!-- Branded UPI App Buttons -->
+        <div id="upi-options-wrap" class="space-y-4">
+          <div class="space-y-2">
+            <p class="text-xs font-bold text-messo-text">Tap to Pay Directly via UPI App:</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="launchUpiApp('Google Pay')" class="upi-action-btn min-h-[62px] p-2 rounded-xl border-2 border-messo-border hover:border-blue-500 bg-white flex flex-col items-center justify-center gap-1 transition">
+                <svg viewBox="0 0 80 28" class="h-6 w-auto" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18.2 14.2c0-.6-.1-1.2-.2-1.8H10v3.4h4.6c-.2 1-.8 1.9-1.7 2.5v2h2.7c1.6-1.5 2.6-3.6 2.6-6.1z" fill="#4285F4"/>
+                  <path d="M10 22.5c2.3 0 4.2-.8 5.6-2l-2.7-2c-.8.5-1.8.8-2.9.8-2.2 0-4.1-1.5-4.8-3.5H2.4v2.1c1.4 2.8 4.3 4.6 7.6 4.6z" fill="#34A853"/>
+                  <path d="M5.2 15.8c-.2-.5-.3-1.1-.3-1.8s.1-1.3.3-1.8v-2.1H2.4C1.8 11.3 1.5 12.6 1.5 14s.3 2.7.9 3.9l2.8-2.1z" fill="#FBBC05"/>
+                  <path d="M10 8.7c1.3 0 2.4.4 3.3 1.3l2.4-2.4C14.2 6.2 12.3 5.5 10 5.5 6.7 5.5 3.8 7.3 2.4 10.1l2.8 2.1c.7-2 2.6-3.5 4.8-3.5z" fill="#EA4335"/>
+                  <text x="23" y="19.5" font-family="Inter,sans-serif" font-weight="700" font-size="14" fill="#3C4043">GPay</text>
+                </svg>
+                <span class="text-[10px] font-bold text-blue-600">Pay Now ↗</span>
+              </button>
+              <button type="button" onclick="launchUpiApp('PhonePe')" class="upi-action-btn min-h-[62px] p-2 rounded-xl border-2 border-messo-border hover:border-[#5F259F] bg-white flex flex-col items-center justify-center gap-1 transition">
+                <svg viewBox="0 0 96 28" class="h-6 w-auto" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="14" cy="14" r="11" fill="#5F259F"/>
+                  <path d="M9 9.5h10v1.7h-1.8v7.3h-1.9v-3h-3.1c-1.5 0-2.5-1-2.5-2.5v-1.8H9V9.5zm3 1.7v1.5c0 .7.4 1.1 1.1 1.1h2.7v-2.6H12z" fill="#fff"/>
+                  <text x="30" y="19" font-family="Inter,sans-serif" font-weight="800" font-size="13.5" fill="#5F259F">PhonePe</text>
+                </svg>
+                <span class="text-[10px] font-bold text-[#5F259F]">Pay Now ↗</span>
+              </button>
+              <button type="button" onclick="launchUpiApp('Paytm')" class="upi-action-btn min-h-[62px] p-2 rounded-xl border-2 border-messo-border hover:border-[#00BAF2] bg-white flex flex-col items-center justify-center gap-1 transition">
+                <svg viewBox="0 0 76 28" class="h-6 w-auto" xmlns="http://www.w3.org/2000/svg">
+                  <text x="4" y="20" font-family="Inter,sans-serif" font-weight="800" font-size="18" letter-spacing="-0.5">
+                    <tspan fill="#002970">Pay</tspan><tspan fill="#00BAF2">tm</tspan>
+                  </text>
+                </svg>
+                <span class="text-[10px] font-bold text-[#002970]">Pay Now ↗</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Scannable QR Code (No Raw UPI ID Text) -->
+          <div class="bg-messo-bg rounded-2xl p-3.5 border border-messo-border flex flex-col sm:flex-row items-center gap-3.5">
+            <div class="bg-white p-2 rounded-xl border-2 border-messo-tint shrink-0 text-center shadow-sm">
+              <div id="upi-qr-box" class="w-28 h-28 flex items-center justify-center mx-auto"></div>
+              <p class="merchant-label text-[10px] font-extrabold text-messo-primary mt-1 uppercase">Messo</p>
+            </div>
+            <div class="text-center sm:text-left space-y-2">
+              <p class="text-xs font-bold text-messo-text">Or Scan QR with Any UPI App</p>
+              <p class="text-[11px] text-meesho-sub">Amount is pre-filled automatically. After scanning &amp; paying, tap below:</p>
+              <button type="button" onclick="markQrInitiated()" class="upi-action-btn min-h-[40px] px-3.5 rounded-xl bg-messo-tint text-messo-primary border border-[#F5C6EC] text-xs font-bold">
+                📷 I Scanned &amp; Paid via QR
+              </button>
+            </div>
+          </div>
+
+          <!-- 3-Step Verification Checklist -->
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5 text-[11px]">
+            <p class="font-extrabold text-amber-900">Complete All 3 Steps to Unlock Order Confirmation:</p>
+            <p id="chk-1" class="font-semibold text-gray-500">⬜ 1. Tap GPay / PhonePe / Paytm or "I Scanned &amp; Paid via QR"</p>
+            <p id="chk-2" class="font-semibold text-gray-500">⬜ 2. Wait for 15-second verification timer (<span id="timer-sec">15</span>s)</p>
+            <p id="chk-3" class="font-semibold text-gray-500">⬜ 3. Enter valid 12-digit numeric UPI UTR / Ref Number</p>
+          </div>
+
+          <!-- Mandatory 12-Digit UTR Input -->
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-messo-text">12-Digit UPI UTR / Reference Number *</label>
+            <input
+              id="ck-utr"
+              type="text"
+              inputmode="numeric"
+              maxlength="12"
+              oninput="handleUtrChange(this.value)"
+              placeholder="e.g. 435129847120"
+              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-messo-border font-mono text-sm font-bold outline-none focus:border-messo-primary"
+            />
+            <p id="ck-utr-msg" class="text-[11px] font-semibold text-messo-sub">
+              Enter the exact 12-digit UTR / Ref ID from your payment receipt.
+            </p>
+          </div>
+
+          <!-- Optional Screenshot Upload -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="cursor-pointer min-h-[38px] px-3 py-1.5 rounded-xl bg-messo-soft border border-[#F5C6EC] text-xs font-bold text-messo-primary inline-flex items-center gap-1.5">
+              <span>📎 Attach Payment Screenshot (Optional)</span>
+              <input id="ck-screenshot" type="file" accept="image/*" onchange="handleOrderScreenshot(event)" class="hidden" />
+            </label>
+            <span id="ck-screenshot-lbl" class="text-[11px] font-semibold text-messo-sub">No file attached</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="backToAddressStep()" class="min-h-[48px] px-4 rounded-xl bg-messo-bg text-messo-text font-bold text-xs">← Back</button>
+          <button
+            id="ck-confirm-btn"
+            type="button"
+            disabled
+            onclick="confirmOrder()"
+            class="flex-1 min-h-[48px] px-3 rounded-xl bg-gray-300 text-gray-500 cursor-not-allowed font-extrabold text-xs sm:text-sm transition"
+          >
+            🔒 Complete Payment &amp; Enter 12-Digit UTR to Unlock
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Order Confirmation -->
+      <div id="ck-step-3" class="hidden p-6 text-center space-y-4">
+        <div class="w-16 h-16 rounded-full bg-messo-mint text-messo-green text-3xl font-extrabold flex items-center justify-center mx-auto">✓</div>
+        <div>
+          <span class="px-3 py-0.5 rounded-full bg-messo-mint text-messo-green text-[11px] font-bold">Order Confirmed</span>
+          <h3 class="font-display font-extrabold text-xl text-messo-text mt-2">Thank You for Your Order!</h3>
+          <p class="text-xs text-messo-sub mt-1">Order placed with <strong class="merchant-label">Messo</strong>.</p>
+        </div>
+        <div id="ck-receipt" class="bg-messo-bg rounded-xl p-4 text-left text-xs space-y-1.5 border border-messo-border"></div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <a id="ck-wa-btn" href="#" target="_blank" rel="noopener" class="hidden flex-1 min-h-[44px] rounded-xl bg-[#25D366] text-white font-bold text-xs items-center justify-center gap-1.5">
+            💬 Send Order on WhatsApp
+          </a>
+          <button onclick="closeCheckoutModal()" class="flex-1 min-h-[44px] rounded-xl bg-messo-primary text-white font-bold text-xs">
+            Continue Shopping
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FIREBASE v10.12.2 MODULAR SDK + STOREFRONT ENGINE         -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, onSnapshot, addDoc, getDocs, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAcvEqX2tmaGhCmtSYzPHzqXdx6f3sTsRs",
+      authDomain: "koo-koo-wood.firebaseapp.com",
+      projectId: "koo-koo-wood",
+      storageBucket: "koo-koo-wood.firebasestorage.app",
+      messagingSenderId: "116362152459",
+      appId: "1:116362152459:web:022c1fd14e30c8a6b6150e",
+      measurementId: "G-0Z60YE43LS"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Fresh localStorage namespace (clean slate — zero old cached products)
+    const LS = {
+      CART: "messo_storefront_v1_cart",
+      MY_ORDERS: "messo_storefront_v1_orders"
+    };
+
+    const state = {
+      products: [],
+      storeConfig: {
+        storeName: "Messo",
+        upiId: "",
+        whatsappNumber: ""
+      },
+      cart: JSON.parse(localStorage.getItem(LS.CART) || "[]"),
+      myOrders: JSON.parse(localStorage.getItem(LS.MY_ORDERS) || "[]"),
+      selectedCategory: "All",
+      searchQuery: "",
+      sortBy: "newest",
+      checkoutItems: [],
+      checkoutFromCart: false,
+      pendingOrderId: "",
+      selectedApp: "Google Pay",
+      payInitiated: false,
+      payStartedAt: 0,
+      payTimerDone: false,
+      payTimerId: null,
+      utrValue: "",
+      utrValid: false,
+      screenshotBase64: "",
+      submitting: false
+    };
+
+    const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+    const calcOff = (p, m) => (!m || m <= p) ? 0 : Math.round(((m - p) / m) * 100);
+    const saveLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    const FALLBACK_IMG = "https://placehold.co/400x400/FDE8F7/9F2089?text=Messo";
+
+    function toast(msg, type = "ok") {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const bg = type === "err" ? "bg-[#2C2C3A]" : type === "brand" ? "bg-[#9F2089]" : "bg-[#038D63]";
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold text-center animate-fade-up`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 220); }, 2800);
+    }
+
+    function setSyncStatus(ok, text) {
+      document.getElementById("sync-dot").className = ok ? "w-1.5 h-1.5 rounded-full bg-messo-green" : "w-1.5 h-1.5 rounded-full bg-amber-400";
+      document.getElementById("sync-label").textContent = text;
+    }
+
+    function syncBrandText() {
+      const name = (state.storeConfig.storeName || "Messo").trim();
+      document.getElementById("header-brand").textContent = name;
+      document.title = `${name} — Online Shopping`;
+      document.querySelectorAll(".merchant-label").forEach(el => { el.textContent = name; });
+    }
+
+    // =========================================================================
+    // LIVE FIRESTORE SYNC (ZERO DUMMY PRODUCTS)
+    // =========================================================================
+    function startFirestoreSync() {
+      onSnapshot(
+        doc(db, "settings", "store"),
+        (snap) => {
+          setSyncStatus(true, "Live");
+          if (snap.exists()) {
+            const d = snap.data();
+            state.storeConfig = {
+              storeName: d.storeName || "Messo",
+              upiId: (d.upiId || "").trim(),
+              whatsappNumber: (d.whatsappNumber || "").trim()
+            };
+          }
+          syncBrandText();
+        },
+        () => setSyncStatus(false, "Offline")
+      );
+
+      onSnapshot(
+        collection(db, "products"),
+        (snap) => {
+          setSyncStatus(true, "Live");
+          const items = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d.inStock === false || d.active === false) return;
+            const images = Array.isArray(d.images) && d.images.length
+              ? d.images
+              : (d.image || d.imageUrl ? [d.image || d.imageUrl] : []);
+            items.push({
+              id: docSnap.id,
+              name: d.name || d.title || "Product",
+              category: (d.category || "General").trim(),
+              price: Number(d.price) || 0,
+              mrp: Number(d.mrp) || 0,
+              rating: Number(d.rating) || 4.5,
+              reviews: Number(d.reviews) || 0,
+              images,
+              videoUrl: (d.videoUrl || d.videoData || "").trim(),
+              description: d.description || "",
+              inStock: d.inStock !== false,
+              createdMs: d.createdAt?.toMillis ? d.createdAt.toMillis() : (Number(d.createdMs) || 0)
+            });
+          });
+          items.sort((a, b) => b.createdMs - a.createdMs);
+          state.products = items;
+          renderStorefront();
+        },
+        (err) => {
+          console.error("Firestore products error:", err);
+          setSyncStatus(false, "Sync error");
+          document.getElementById("empty-sub-msg").textContent = "Unable to connect right now. Please tap Refresh Store.";
+        }
+      );
+    }
+
+    async function manualRefresh() {
+      try {
+        toast("Refreshing products...", "brand");
+        await getDocs(collection(db, "products"));
+      } catch {
+        toast("Please check your internet connection.", "err");
+      }
+    }
+
+    // =========================================================================
+    // VIDEO EMBED HELPERS (YouTube / Shorts / Drive / MP4)
+    // =========================================================================
+    function buildVideoPlayerHTML(rawUrl) {
+      const url = String(rawUrl || "").trim();
+      if (!url) return "";
+
+      // YouTube / youtu.be / YouTube Shorts
+      const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      if (ytMatch && ytMatch[1]) {
+        const embedUrl = `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&modestbranding=1`;
+        return `
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm">
+            <iframe
+              src="${embedUrl}"
+              title="Product Video"
+              class="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>`;
+      }
+
+      // Google Drive share link
+      const gdMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+      if (gdMatch && gdMatch[1]) {
+        const driveEmbed = `https://drive.google.com/file/d/${gdMatch[1]}/preview`;
+        return `
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm">
+            <iframe src="${driveEmbed}" title="Product Video" class="w-full h-full border-0" allow="autoplay" allowfullscreen></iframe>
+          </div>`;
+      }
+
+      // Direct MP4 / WebM / Firebase Storage / Base64 video
+      return `
+        <video controls playsinline preload="metadata" class="w-full rounded-xl bg-black max-h-[360px] shadow-sm">
+          <source src="${url}" />
+          Your browser does not support HTML5 video.
+        </video>`;
+    }
+
+    // =========================================================================
+    // RENDER STOREFRONT
+    // =========================================================================
+    function renderStorefront() {
+      const grid = document.getElementById("product-grid");
+      const empty = document.getElementById("empty-state");
+      const catBar = document.getElementById("category-bar");
+      const catHdr = document.getElementById("catalog-header");
+
+      if (state.products.length === 0) {
+        grid.innerHTML = "";
+        catBar.classList.add("hidden");
+        catHdr.classList.add("hidden");
+        empty.classList.remove("hidden");
+        updateCartBadge();
+        return;
+      }
+
+      empty.classList.add("hidden");
+      catBar.classList.remove("hidden");
+      catHdr.classList.remove("hidden");
+
+      // Auto-generate category pills from live products
+      const cats = ["All", ...new Set(state.products.map(p => p.category).filter(Boolean))];
+      catBar.innerHTML = cats.map(c => {
+        const active = state.selectedCategory === c;
+        return `
+          <button
+            onclick="selectCategory('${c.replace(/'/g, "\\'")}')"
+            class="min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              active ? "bg-messo-primary text-white shadow-sm" : "bg-white text-messo-text border border-messo-border hover:border-messo-primary"
+            }"
+          >${c}</button>`;
+      }).join("");
+
+      // Filter & sort
+      let list = [...state.products];
+      if (state.selectedCategory !== "All") {
+        list = list.filter(p => p.category === state.selectedCategory);
+      }
+      if (state.searchQuery) {
+        const q = state.searchQuery.toLowerCase();
+        list = list.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q)
+        );
+      }
+      if (state.sortBy === "price-asc") list.sort((a, b) => a.price - b.price);
+      if (state.sortBy === "price-desc") list.sort((a, b) => b.price - a.price);
+      if (state.sortBy === "rating") list.sort((a, b) => b.rating - a.rating);
+
+      document.getElementById("product-count").textContent = `(${list.length})`;
+
+      grid.innerHTML = list.map(p => {
+        const thumb = p.images[0] || FALLBACK_IMG;
+        const off = calcOff(p.price, p.mrp);
+        return `
+          <article onclick="openProductModal('${p.id}')" class="bg-white rounded-2xl border border-messo-border overflow-hidden shadow-sm hover:shadow-md transition flex flex-col cursor-pointer">
+            <div class="relative aspect-square bg-messo-soft overflow-hidden">
+              <img src="${thumb}" alt="${p.name}" onerror="this.src='${FALLBACK_IMG}'" class="w-full h-full object-cover hover:scale-105 transition duration-300" />
+              ${off > 0 ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-messo-primary text-white text-[10px] font-extrabold">${off}% OFF</span>` : ""}
+              ${p.videoUrl ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold flex items-center gap-1">▶ Video</span>` : ""}
+            </div>
+            <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-1.5">
+              <h3 class="text-xs sm:text-sm font-semibold text-messo-sub line-clamp-2 min-h-[2rem]">${p.name}</h3>
+              <div class="flex flex-wrap items-baseline gap-1.5">
+                <span class="font-display font-extrabold text-base sm:text-lg text-messo-text">${fmtINR(p.price)}</span>
+                ${p.mrp > p.price ? `<span class="text-[11px] text-messo-muted line-through">${fmtINR(p.mrp)}</span>` : ""}
+                ${off > 0 ? `<span class="text-[11px] font-bold text-messo-green">${off}% off</span>` : ""}
+              </div>
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded-full bg-messo-bg text-[10px] font-semibold text-messo-sub">Free Delivery</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-messo-green text-white text-[11px] font-bold">${p.rating} ★</span>
+                ${p.reviews > 0 ? `<span class="text-[10px] text-messo-muted">(${p.reviews})</span>` : ""}
+              </div>
+            </div>
+          </article>`;
+      }).join("");
+
+      updateCartBadge();
+    }
+
+    function selectCategory(c) { state.selectedCategory = c; renderStorefront(); }
+    function handleSearch(v) {
+      state.searchQuery = v.trim();
+      document.getElementById("search-desktop").value = v;
+      document.getElementById("search-mobile").value = v;
+      renderStorefront();
+    }
+    function handleSort(v) { state.sortBy = v; renderStorefront(); }
+    function resetFilters() { state.selectedCategory = "All"; state.sortBy = "newest"; handleSearch(""); }
+
+    // =========================================================================
+    // PRODUCT DETAIL MODAL (Photo -> Video RIGHT BELOW -> Info)
+    // =========================================================================
+    function openProductModal(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      let qty = 1;
+      const off = calcOff(p.price, p.mrp);
+      const imgs = p.images.length ? p.images : [FALLBACK_IMG];
+
+      const galleryThumbs = imgs.length > 1 ? `
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          ${imgs.map((src, i) => `
+            <button type="button" onclick="document.getElementById('pm-main-img').src='${src}'" class="w-14 h-14 rounded-lg overflow-hidden border-2 ${i === 0 ? "border-messo-primary" : "border-messo-border"} shrink-0">
+              <img src="${src}" onerror="this.src='${FALLBACK_IMG}'" class="w-full h-full object-cover" />
+            </button>`).join("")}
+        </div>` : "";
+
+      const videoSection = p.videoUrl ? `
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[11px] font-extrabold">▶ Product Video</span>
+          </div>
+          ${buildVideoPlayerHTML(p.videoUrl)}
+        </div>` : "";
+
+      document.getElementById("product-modal-body").innerHTML = `
+        <!-- 1. LARGE PRODUCT PHOTO -->
+        <div class="space-y-2">
+          <div class="aspect-square max-h-80 mx-auto rounded-2xl overflow-hidden bg-messo-soft border border-messo-border">
+            <img id="pm-main-img" src="${imgs[0]}" alt="${p.name}" onerror="this.src='${FALLBACK_IMG}'" class="w-full h-full object-cover" />
+          </div>
+          ${galleryThumbs}
+        </div>
+
+        <!-- 2. PRODUCT VIDEO IMMEDIATELY BELOW THE PHOTO -->
+        ${videoSection}
+
+        <!-- 3. PRICE, STOCK, DESCRIPTION & QUANTITY -->
+        <div class="space-y-2.5 pt-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[11px] font-bold">${p.category}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-messo-mint text-messo-green text-[11px] font-bold">In Stock</span>
+          </div>
+          <h2 class="font-display font-extrabold text-lg text-messo-text">${p.name}</h2>
+          <div class="flex items-baseline gap-2">
+            <span class="font-display font-extrabold text-2xl text-messo-text">${fmtINR(p.price)}</span>
+            ${p.mrp > p.price ? `<span class="text-sm text-messo-muted line-through">${fmtINR(p.mrp)}</span>` : ""}
+            ${off > 0 ? `<span class="text-sm font-bold text-messo-green">${off}% off</span>` : ""}
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-messo-green text-white text-xs font-bold">${p.rating} ★</span>
+            ${p.reviews > 0 ? `<span class="text-xs text-messo-sub">${p.reviews} Ratings</span>` : ""}
+            <span class="text-xs font-semibold text-messo-green">• Free Delivery</span>
+          </div>
+          ${p.description ? `<div class="p-3 rounded-xl bg-messo-bg text-xs text-messo-sub leading-relaxed whitespace-pre-line">${p.description}</div>` : ""}
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-xs font-bold text-messo-text">Quantity</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="pm-minus" class="w-9 h-9 rounded-lg bg-messo-bg border border-messo-border font-bold">-</button>
+              <span id="pm-qty" class="text-sm font-extrabold px-2">1</span>
+              <button type="button" id="pm-plus" class="w-9 h-9 rounded-lg bg-messo-bg border border-messo-border font-bold">+</button>
+            </div>
+          </div>
+        </div>`;
+
+      document.getElementById("pm-minus").onclick = () => { if (qty > 1) { qty--; document.getElementById("pm-qty").textContent = qty; } };
+      document.getElementById("pm-plus").onclick = () => { qty++; document.getElementById("pm-qty").textContent = qty; };
+      document.getElementById("pm-add-btn").onclick = () => { addToCart(p.id, qty); closeProductModal(); };
+      document.getElementById("pm-buy-btn").onclick = () => { closeProductModal(); buyNow(p.id, qty); };
+      document.getElementById("product-modal").classList.remove("hidden");
+    }
+
+    function closeProductModal() {
+      // Stop any playing video/iframe when modal closes
+      document.getElementById("product-modal-body").innerHTML = "";
+      document.getElementById("product-modal").classList.add("hidden");
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+    // =========================================================================
+    // CART
+    // =========================================================================
+    function updateCartBadge() {
+      const count = state.cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById("cart-badge").textContent = count;
+    }
+
+    function addToCart(id, qty = 1) {
+      const ex = state.cart.find(i => i.id === id);
+      if (ex) ex.qty += qty;
+      else state.cart.push({ id, qty });
+      saveLS(LS.CART, state.cart);
+      updateCartBadge();
+      toast("Added to cart!");
+    }
+
+    function changeCartQty(id, delta) {
+      const idx = state.cart.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+      saveLS(LS.CART, state.cart);
+      updateCartBadge();
+      renderCartDrawer();
+    }
+
+    function toggleCartDrawer(open) {
+      const d = document.getElementById("cart-drawer");
+      if (open) { renderCartDrawer(); d.classList.remove("hidden"); }
+      else d.classList.add("hidden");
+    }
+
+    function renderCartDrawer() {
+      const list = document.getElementById("cart-items-list");
+      const footer = document.getElementById("cart-footer");
+      if (!state.cart.length) {
+        footer.classList.add("hidden");
+        list.innerHTML = `<div class="text-center py-14 text-messo-sub text-xs"><p class="text-4xl mb-2">🛒</p>Your cart is empty.</div>`;
+        return;
+      }
+      let total = 0;
+      list.innerHTML = state.cart.map(ci => {
+        const p = state.products.find(x => x.id === ci.id);
+        if (!p) return "";
+        total += p.price * ci.qty;
+        return `
+          <div class="flex items-center gap-3 p-2.5 rounded-xl border border-messo-border bg-white">
+            <img src="${p.images[0] || FALLBACK_IMG}" class="w-16 h-16 rounded-lg object-cover bg-messo-soft shrink-0" />
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-bold text-messo-text truncate">${p.name}</p>
+              <p class="text-sm font-extrabold text-messo-primary">${fmtINR(p.price)}</p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <button onclick="changeCartQty('${p.id}',-1)" class="w-7 h-7 rounded bg-messo-bg border border-messo-border font-bold">-</button>
+                <span class="text-xs font-bold">${ci.qty}</span>
+                <button onclick="changeCartQty('${p.id}',1)" class="w-7 h-7 rounded bg-messo-bg border border-messo-border font-bold">+</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+      document.getElementById("cart-total-display").textContent = fmtINR(total);
+      footer.classList.remove("hidden");
+    }
+
+    function openMyOrders() {
+      const box = document.getElementById("my-orders-body");
+      if (!state.myOrders.length) {
+        box.innerHTML = `<div class="text-center py-10 text-messo-sub"><p class="text-4xl mb-2">📦</p>No orders placed yet.</div>`;
+      } else {
+        box.innerHTML = state.myOrders.map(o => `
+          <div class="p-3.5 rounded-xl bg-messo-bg border border-messo-border space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="font-extrabold text-messo-primary">#${o.orderId}</span>
+              <span class="px-2 py-0.5 rounded-full bg-messo-mint text-messo-green text-[10px] font-bold">${o.status}</span>
+            </div>
+            <p class="text-messo-sub">${o.items.map(i => `${i.name} ×${i.qty}`).join(", ")}</p>
+            <p class="font-bold text-messo-text">${fmtINR(o.totalAmount)} • UTR: <span class="font-mono">${o.utr}</span></p>
+          </div>`).join("");
+      }
+      document.getElementById("my-orders-modal").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // CHECKOUT & STRICT 3-STEP PAYMENT VERIFICATION LOCK
+    // =========================================================================
+    function buyNow(id, qty = 1) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      state.checkoutItems = [{ id: p.id, name: p.name, price: p.price, qty }];
+      state.checkoutFromCart = false;
+      openCheckout();
+    }
+
+    function startCheckoutFromCart() {
+      const items = state.cart.map(ci => {
+        const p = state.products.find(x => x.id === ci.id);
+        return p ? { id: p.id, name: p.name, price: p.price, qty: ci.qty } : null;
+      }).filter(Boolean);
+      if (!items.length) return;
+      toggleCartDrawer(false);
+      state.checkoutItems = items;
+      state.checkoutFromCart = true;
+      openCheckout();
+    }
+
+    const getCkTotal = () => state.checkoutItems.reduce((s, i) => s + i.price * i.qty, 0);
+
+    function openCheckout() {
+      state.pendingOrderId = "MS-" + Math.floor(100000 + Math.random() * 900000);
+      resetPaymentGate();
+      document.getElementById("ck-s1-total").textContent = fmtINR(getCkTotal());
+      document.getElementById("ck-s1-summary").textContent = state.checkoutItems.map(i => `${i.name} ×${i.qty}`).join(", ");
+      document.getElementById("ck-stepper").classList.remove("hidden");
+      document.getElementById("ck-step-1").classList.remove("hidden");
+      document.getElementById("ck-step-2").classList.add("hidden");
+      document.getElementById("ck-step-3").classList.add("hidden");
+      document.getElementById("ck-ind-1").className = "py-2.5 text-center border-b-2 border-messo-primary text-messo-primary";
+      document.getElementById("ck-ind-2").className = "py-2.5 text-center border-b-2 border-transparent text-messo-muted";
+      document.getElementById("checkout-modal").classList.remove("hidden");
+    }
+
+    function closeCheckoutModal() {
+      if (state.payTimerId) { clearInterval(state.payTimerId); state.payTimerId = null; }
+      closeModal("checkout-modal");
+    }
+
+    function goToPaymentStep(e) {
+      e.preventDefault();
+      syncBrandText();
+      document.getElementById("ck-s2-total").textContent = fmtINR(getCkTotal());
+      document.getElementById("ck-step-1").classList.add("hidden");
+      document.getElementById("ck-step-2").classList.remove("hidden");
+      document.getElementById("ck-ind-1").className = "py-2.5 text-center border-b-2 border-messo-green text-messo-green";
+      document.getElementById("ck-ind-2").className = "py-2.5 text-center border-b-2 border-messo-primary text-messo-primary";
+
+      const hasUpi = !!(state.storeConfig.upiId && state.storeConfig.upiId.trim());
+      document.getElementById("upi-missing-alert").classList.toggle("hidden", hasUpi);
+      document.getElementById("upi-options-wrap").classList.toggle("opacity-40", !hasUpi);
+      document.getElementById("upi-options-wrap").classList.toggle("pointer-events-none", !hasUpi);
+      if (hasUpi) renderUpiQr();
+      updateLockUI();
+    }
+
+    function backToAddressStep() {
+      document.getElementById("ck-step-2").classList.add("hidden");
+      document.getElementById("ck-step-1").classList.remove("hidden");
+      document.getElementById("ck-ind-2").className = "py-2.5 text-center border-b-2 border-transparent text-messo-muted";
+    }
+
+    function buildUpiQuery() {
+      const pa = encodeURIComponent(state.storeConfig.upiId.trim());
+      const pn = encodeURIComponent(state.storeConfig.storeName || "Messo");
+      const am = getCkTotal().toFixed(2);
+      const tn = encodeURIComponent(state.pendingOrderId);
+      return `pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+    }
+
+    function renderUpiQr() {
+      const box = document.getElementById("upi-qr-box");
+      if (!box) return;
+      box.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(box, {
+          text: `upi://pay?${buildUpiQuery()}`,
+          width: 112,
+          height: 112,
+          colorDark: "#2C2C3A",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    function resetPaymentGate() {
+      if (state.payTimerId) { clearInterval(state.payTimerId); state.payTimerId = null; }
+      state.payInitiated = false;
+      state.payStartedAt = 0;
+      state.payTimerDone = false;
+      state.utrValue = "";
+      state.utrValid = false;
+      state.screenshotBase64 = "";
+      const u = document.getElementById("ck-utr"); if (u) u.value = "";
+      const l = document.getElementById("ck-screenshot-lbl"); if (l) l.textContent = "No file attached";
+      updateLockUI();
+    }
+
+    function startVerificationTimer() {
+      state.payInitiated = true;
+      if (!state.payStartedAt) {
+        state.payStartedAt = Date.now();
+      }
+      if (state.payTimerId) clearInterval(state.payTimerId);
+      state.payTimerId = setInterval(() => {
+        const rem = Math.max(0, 15 - Math.floor((Date.now() - state.payStartedAt) / 1000));
+        if (rem <= 0) {
+          state.payTimerDone = true;
+          clearInterval(state.payTimerId);
+          state.payTimerId = null;
+        }
+        updateLockUI();
+      }, 500);
+      updateLockUI();
+    }
+
+    function launchUpiApp(appName) {
+      if (!state.storeConfig.upiId) {
+        toast("Online payment is being configured by the seller.", "err");
+        return;
+      }
+      state.selectedApp = appName;
+      startVerificationTimer();
+      const q = buildUpiQuery();
+      const deep = appName === "Google Pay" ? `tez://upi/pay?${q}` : appName === "PhonePe" ? `phonepe://pay?${q}` : `paytmmp://pay?${q}`;
+      toast(`Opening ${appName}...`, "brand");
+      window.location.href = deep;
+      setTimeout(() => { if (document.hasFocus()) window.location.href = `upi://pay?${q}`; }, 650);
+    }
+
+    function markQrInitiated() {
+      if (!state.storeConfig.upiId) {
+        toast("Online payment is being configured by the seller.", "err");
+        return;
+      }
+      state.selectedApp = "UPI QR Scan";
+      startVerificationTimer();
+      toast("QR payment marked! Wait 15s & enter your 12-digit UTR.", "brand");
+    }
+
+    function validateUtr(raw) {
+      const cleaned = String(raw || "").replace(/\D/g, "").slice(0, 12);
+      if (!cleaned.length) return { ok: false, cleaned, msg: "Enter the exact 12-digit UTR / Ref ID from your payment receipt." };
+      if (!/^\d{12}$/.test(cleaned)) return { ok: false, cleaned, msg: `Exact 12 digits required (${cleaned.length}/12).` };
+      if (/^(\d)\1{11}$/.test(cleaned)) return { ok: false, cleaned, msg: "Invalid UTR: All identical digits are not allowed." };
+      if (/^(\d\d)\1{5}$/.test(cleaned)) return { ok: false, cleaned, msg: "Invalid UTR: Repeating pairs are not allowed." };
+      const fakes = ["123456789012", "012345678901", "987654321098", "210987654321", "123123123123", "123412341234"];
+      if (fakes.includes(cleaned)) return { ok: false, cleaned, msg: "Invalid UTR: Enter your genuine 12-digit bank UPI Ref ID." };
+      return { ok: true, cleaned, msg: "✓ Valid 12-digit UTR format verified." };
+    }
+
+    function handleUtrChange(val) {
+      const res = validateUtr(val);
+      const inp = document.getElementById("ck-utr");
+      const msg = document.getElementById("ck-utr-msg");
+      inp.value = res.cleaned;
+      state.utrValue = res.cleaned;
+      state.utrValid = res.ok;
+      msg.textContent = res.msg;
+      msg.className = !res.cleaned.length ? "text-[11px] font-semibold text-messo-sub" : res.ok ? "text-[11px] font-bold text-messo-green" : "text-[11px] font-bold text-rose-600";
+      inp.className = res.ok
+        ? "w-full px-3.5 py-2.5 rounded-xl border-2 border-messo-green bg-messo-mint/40 font-mono text-sm font-bold outline-none"
+        : res.cleaned.length
+        ? "w-full px-3.5 py-2.5 rounded-xl border-2 border-rose-500 bg-rose-50/40 font-mono text-sm font-bold outline-none"
+        : "w-full px-3.5 py-2.5 rounded-xl border-2 border-messo-border font-mono text-sm font-bold outline-none focus:border-messo-primary";
+      updateLockUI();
+    }
+
+    function updateLockUI() {
+      const rem = state.payStartedAt ? Math.max(0, 15 - Math.floor((Date.now() - state.payStartedAt) / 1000)) : 15;
+      const c1 = document.getElementById("chk-1");
+      const c2 = document.getElementById("chk-2");
+      const c3 = document.getElementById("chk-3");
+      const btn = document.getElementById("ck-confirm-btn");
+
+      c1.className = state.payInitiated ? "font-bold text-messo-green" : "font-semibold text-gray-500";
+      c1.textContent = state.payInitiated ? `✅ 1. Payment started via ${state.selectedApp}` : `⬜ 1. Tap GPay / PhonePe / Paytm or "I Scanned & Paid via QR"`;
+
+      c2.className = state.payTimerDone ? "font-bold text-messo-green" : (state.payInitiated ? "font-bold text-amber-700" : "font-semibold text-gray-500");
+      c2.textContent = state.payTimerDone ? "✅ 2. 15-second verification timer complete" : (state.payInitiated ? `⏳ 2. Verifying payment window: ${rem}s remaining...` : "⬜ 2. Wait for 15-second verification timer (15s)");
+
+      c3.className = state.utrValid ? "font-bold text-messo-green" : "font-semibold text-gray-500";
+      c3.textContent = state.utrValid ? `✅ 3. 12-digit UTR verified (${state.utrValue})` : "⬜ 3. Enter valid 12-digit numeric UPI UTR / Ref Number";
+
+      const unlocked = !!state.storeConfig.upiId && state.payInitiated && state.payTimerDone && state.utrValid;
+      if (unlocked) {
+        btn.disabled = false;
+        btn.className = "flex-1 min-h-[48px] px-3 rounded-xl bg-messo-green hover:bg-emerald-700 text-white cursor-pointer font-extrabold text-xs sm:text-sm shadow-md transition";
+        btn.textContent = "I Have Completed Payment — Confirm Order";
+      } else {
+        btn.disabled = true;
+        btn.className = "flex-1 min-h-[48px] px-3 rounded-xl bg-gray-300 text-gray-500 cursor-not-allowed font-extrabold text-xs sm:text-sm transition";
+        btn.textContent = !state.storeConfig.upiId
+          ? "Online Payment Being Configured"
+          : (!state.payInitiated ? "🔒 Complete Payment & Enter 12-Digit UTR to Unlock" : (!state.payTimerDone ? `⏳ Wait ${rem}s & Enter 12-Digit UTR...` : "🔒 Enter Valid 12-Digit UTR to Unlock"));
+      }
+    }
+
+    function compressImage(file, maxW = 640, q = 0.72) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onerror = reject;
+        fr.onload = (ev) => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxW || h > maxW) {
+              if (w > h) { h = Math.round(h * maxW / w); w = maxW; } else { w = Math.round(w * maxW / h); h = maxW; }
+            }
+            const c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL("image/jpeg", q));
+          };
+          img.src = ev.target.result;
+        };
+        fr.readAsDataURL(file);
+      });
+    }
+
+    async function handleOrderScreenshot(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        state.screenshotBase64 = await compressImage(f, 640, 0.7);
+        const lbl = document.getElementById("ck-screenshot-lbl");
+        lbl.textContent = "✓ Screenshot attached";
+        lbl.className = "text-[11px] font-bold text-messo-green";
+        toast("Payment screenshot attached!");
+      } catch {
+        toast("Could not attach screenshot.", "err");
+      }
+    }
+
+    async function confirmOrder() {
+      if (state.submitting) return;
+      const utrRes = validateUtr(document.getElementById("ck-utr").value);
+      if (!state.storeConfig.upiId || !state.payInitiated || !state.payTimerDone || !utrRes.ok) {
+        toast("Please complete all 3 payment verification steps first.", "err");
+        return;
+      }
+      state.submitting = true;
+      const btn = document.getElementById("ck-confirm-btn");
+      btn.disabled = true; btn.textContent = "Confirming Order...";
+
+      const order = {
+        orderId: state.pendingOrderId,
+        items: state.checkoutItems,
+        totalAmount: getCkTotal(),
+        customerName: document.getElementById("ck-name").value.trim(),
+        phone: document.getElementById("ck-phone").value.trim(),
+        address: document.getElementById("ck-address").value.trim(),
+        city: document.getElementById("ck-city").value.trim(),
+        state: document.getElementById("ck-state").value.trim(),
+        pincode: document.getElementById("ck-pincode").value.trim(),
+        paymentMethod: state.selectedApp,
+        utr: utrRes.cleaned,
+        screenshotData: state.screenshotBase64 || "",
+        status: "Pending Verification",
+        createdMs: Date.now()
+      };
+
+      try {
+        await addDoc(collection(db, "orders"), { ...order, createdAt: serverTimestamp() });
+      } catch (err) {
+        console.error("Order save error:", err);
+        toast("Could not save order to server. Please try again.", "err");
+        state.submitting = false;
+        updateLockUI();
+        return;
+      }
+
+      state.myOrders.unshift(order);
+      saveLS(LS.MY_ORDERS, state.myOrders);
+
+      if (state.checkoutFromCart) {
+        state.cart = []; saveLS(LS.CART, []); updateCartBadge();
+      }
+      state.submitting = false;
+
+      document.getElementById("ck-stepper").classList.add("hidden");
+      document.getElementById("ck-step-2").classList.add("hidden");
+      document.getElementById("ck-step-3").classList.remove("hidden");
+      document.getElementById("ck-receipt").innerHTML = `
+        <div class="flex justify-between"><span>Order ID:</span><strong class="text-messo-primary">#${order.orderId}</strong></div>
+        <div class="flex justify-between"><span>Amount:</span><strong class="text-messo-green">${fmtINR(order.totalAmount)}</strong></div>
+        <div class="flex justify-between"><span>Method:</span><strong>${order.paymentMethod}</strong></div>
+        <div class="flex justify-between"><span>UTR Ref:</span><strong class="font-mono">${order.utr}</strong></div>
+        <div class="flex justify-between"><span>Status:</span><strong>Pending Verification</strong></div>`;
+
+      const waNum = String(state.storeConfig.whatsappNumber || "").replace(/\D/g, "").slice(-10);
+      const waBtn = document.getElementById("ck-wa-btn");
+      if (waNum) {
+        const msg = encodeURIComponent(`Hello! I placed an order on ${state.storeConfig.storeName || "Messo"}.\nOrder ID: #${order.orderId}\nAmount: ${fmtINR(order.totalAmount)}\nUTR: ${order.utr}\nName: ${order.customerName} (${order.phone})`);
+        waBtn.href = `https://wa.me/91${waNum}?text=${msg}`;
+        waBtn.classList.remove("hidden");
+        waBtn.classList.add("inline-flex");
+      } else {
+        waBtn.classList.add("hidden");
+      }
+
+      toast("Order placed successfully!");
+    }
+
+    // Expose inline handlers
+    Object.assign(window, {
+      resetFilters, handleSearch, handleSort, selectCategory, manualRefresh,
+      openProductModal, closeProductModal, closeModal,
+      addToCart, changeCartQty, toggleCartDrawer, openMyOrders,
+      buyNow, startCheckoutFromCart, closeCheckoutModal, goToPaymentStep, backToAddressStep,
+      launchUpiApp, markQrInitiated, handleUtrChange, handleOrderScreenshot, confirmOrder
+    });
+
+    // Boot
+    syncBrandText();
+    renderStorefront();
+    startFirestoreSync();
+  </script>
+</body>
+</html>
