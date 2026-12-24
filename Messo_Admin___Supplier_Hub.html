@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Messo Admin — Supplier Hub</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase v10 Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            messo: {
+              primary: '#9F2089',
+              dark: '#7A1669',
+              pink: '#F43397',
+              tint: '#FDE8F7',
+              soft: '#FCF2FA',
+              bg: '#F2F3F7',
+              border: '#E5E7EB',
+              green: '#038D63',
+              mint: '#E6F6F1',
+              amber: '#D97706',
+              red: '#DC2626',
+              text: '#1F2937',
+              sub: '#6B7280',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F2F3F7;
+      color: #1F2937;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .hero-grad {
+      background: linear-gradient(135deg, #9F2089 0%, #D9267B 60%, #F43397 100%);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.22s ease-out forwards; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    /* Accessible minimum touch targets */
+    button, a.btn-touch, select { min-height: 44px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[150] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal (Never uses native confirm/alert) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[140] bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl p-5 space-y-4 animate-fade-up">
+      <div class="space-y-1.5">
+        <h3 id="confirm-title" class="font-bold text-base text-messo-text">Confirm Action</h3>
+        <p id="confirm-message" class="text-xs text-messo-sub leading-relaxed"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="confirm-cancel-btn" type="button" class="rounded-xl border border-messo-border bg-white text-messo-text font-semibold text-sm hover:bg-messo-bg transition">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="rounded-xl bg-messo-red text-white font-semibold text-sm hover:bg-red-700 transition">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECURITY GATE: 4-DIGIT PIN LOGIN SCREEN                   -->
+  <!-- ========================================================= -->
+  <div id="login-screen" class="fixed inset-0 z-[100] bg-messo-bg flex items-center justify-center p-4">
+    <div id="login-card" class="bg-white w-full max-w-sm rounded-3xl shadow-xl border border-messo-border p-6 space-y-5 animate-fade-up">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl hero-grad text-white font-extrabold text-3xl flex items-center justify-center mx-auto shadow-md">
+          m
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-messo-primary tracking-tight">Messo Admin Panel</h1>
+          <p class="text-xs text-messo-sub mt-0.5">Supplier Hub • Enter 4-digit PIN to continue</p>
+        </div>
+      </div>
+
+      <!-- PIN Dots -->
+      <div class="flex items-center justify-center gap-3 py-1">
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-border bg-messo-bg transition"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-border bg-messo-bg transition"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-border bg-messo-bg transition"></span>
+        <span class="pin-dot w-4 h-4 rounded-full border-2 border-messo-border bg-messo-bg transition"></span>
+      </div>
+      <p id="login-error" class="hidden text-center text-xs font-semibold text-messo-red -mt-2">
+        Incorrect PIN. Default PIN is 1234.
+      </p>
+
+      <!-- Numeric Keypad -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" onclick="pressPinDigit('1')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">1</button>
+        <button type="button" onclick="pressPinDigit('2')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">2</button>
+        <button type="button" onclick="pressPinDigit('3')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">3</button>
+        <button type="button" onclick="pressPinDigit('4')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">4</button>
+        <button type="button" onclick="pressPinDigit('5')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">5</button>
+        <button type="button" onclick="pressPinDigit('6')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">6</button>
+        <button type="button" onclick="pressPinDigit('7')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">7</button>
+        <button type="button" onclick="pressPinDigit('8')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">8</button>
+        <button type="button" onclick="pressPinDigit('9')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">9</button>
+        <button type="button" onclick="clearPinInput()" class="h-12 rounded-xl bg-messo-soft text-messo-primary font-bold text-xs hover:bg-messo-tint transition">Clear</button>
+        <button type="button" onclick="pressPinDigit('0')" class="h-12 rounded-xl bg-messo-bg hover:bg-messo-tint font-bold text-lg text-messo-text transition">0</button>
+        <button type="button" onclick="backspacePin()" class="h-12 rounded-xl bg-messo-soft text-messo-primary font-bold text-sm hover:bg-messo-tint transition" aria-label="Backspace">⌫</button>
+      </div>
+
+      <button type="button" onclick="submitPinLogin()" class="w-full rounded-xl hero-grad text-white font-bold text-sm shadow-md hover:opacity-95 transition">
+        Unlock Admin Panel
+      </button>
+
+      <p class="text-center text-[11px] text-messo-sub">
+        Default PIN: <span class="font-mono font-bold text-messo-text">1234</span> • Change anytime in Settings
+      </p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN APP SHELL (Hidden until PIN verified)                -->
+  <!-- ========================================================= -->
+  <div id="admin-app" class="hidden min-h-screen flex flex-col">
+
+    <!-- Sticky Top Header -->
+    <header class="sticky top-0 z-40 bg-white border-b border-messo-border shadow-sm">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl hero-grad text-white font-extrabold text-xl flex items-center justify-center shrink-0 shadow-sm">
+            m
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-extrabold text-base sm:text-lg text-messo-primary truncate">Messo Admin</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[10px] font-bold">
+                Supplier Hub
+              </span>
+            </div>
+            <!-- Live Firebase / Local Mode Badge -->
+            <button
+              type="button"
+              onclick="switchTab('settings'); scrollToFirebaseCard();"
+              id="connection-badge"
+              class="min-h-0 h-5 px-2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold inline-flex items-center gap-1 hover:opacity-85 transition"
+            >
+              <span id="conn-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span id="conn-text">Local Mode — Tap to connect Firebase</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onclick="openProductFormModal()"
+            class="hidden md:inline-flex items-center gap-1.5 px-4 rounded-xl bg-messo-primary hover:bg-messo-dark text-white text-xs font-bold shadow-sm transition"
+          >
+            <span>+</span><span>Add Product</span>
+          </button>
+          <button
+            type="button"
+            onclick="lockAdminPanel()"
+            class="px-3 rounded-xl border border-messo-border bg-white hover:bg-messo-soft text-messo-text text-xs font-bold inline-flex items-center gap-1.5 transition"
+            title="Lock Admin Panel"
+          >
+            <svg class="w-4 h-4 text-messo-primary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+            <span class="hidden sm:inline">Lock</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Layout Container: Sidebar on Desktop + Main Content -->
+    <div class="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row gap-0 md:gap-5 md:px-6 md:py-5 pb-24 md:pb-8">
+
+      <!-- Desktop Sidebar Navigation -->
+      <aside class="hidden md:flex flex-col w-56 shrink-0 gap-1.5">
+        <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn-desktop w-full px-4 rounded-xl flex items-center gap-3 text-sm font-bold transition text-left">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          Dashboard
+        </button>
+        <button type="button" data-tab="products" onclick="switchTab('products')" class="nav-btn-desktop w-full px-4 rounded-xl flex items-center justify-between text-sm font-bold transition text-left">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            Products
+          </span>
+          <span id="nav-prod-count" class="px-2 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[11px] font-bold">0</span>
+        </button>
+        <button type="button" data-tab="orders" onclick="switchTab('orders')" class="nav-btn-desktop w-full px-4 rounded-xl flex items-center justify-between text-sm font-bold transition text-left">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"/></svg>
+            Orders
+          </span>
+          <span id="nav-pending-count" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">0</span>
+        </button>
+        <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-btn-desktop w-full px-4 rounded-xl flex items-center gap-3 text-sm font-bold transition text-left">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Settings
+        </button>
+      </aside>
+
+      <!-- Main Tab Area -->
+      <main class="flex-1 min-w-0 px-3 sm:px-0 py-4 md:py-0 space-y-4">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="tab-dashboard" class="space-y-4">
+          <div class="hero-grad rounded-2xl p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold mb-1.5">Supplier Hub</span>
+              <h2 class="font-extrabold text-xl">Welcome to Messo Admin</h2>
+              <p class="text-xs text-white/90 mt-0.5">Manage products, Instagram/YouTube videos, orders &amp; UPI payments.</p>
+            </div>
+            <button type="button" onclick="openProductFormModal()" class="px-5 rounded-xl bg-white text-messo-primary font-extrabold text-xs sm:text-sm shadow-sm hover:bg-messo-soft transition shrink-0">
+              + Add New Product
+            </button>
+          </div>
+
+          <!-- 4 Stat Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm">
+              <p class="text-[11px] font-bold text-messo-sub uppercase tracking-wide">Total Products</p>
+              <p id="stat-products" class="text-2xl font-extrabold text-messo-text mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm">
+              <p class="text-[11px] font-bold text-messo-sub uppercase tracking-wide">Total Orders</p>
+              <p id="stat-orders" class="text-2xl font-extrabold text-messo-text mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm">
+              <p class="text-[11px] font-bold text-messo-amber uppercase tracking-wide">Pending Verify</p>
+              <p id="stat-pending" class="text-2xl font-extrabold text-messo-amber mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm">
+              <p class="text-[11px] font-bold text-messo-green uppercase tracking-wide">Verified Revenue</p>
+              <p id="stat-revenue" class="text-2xl font-extrabold text-messo-green mt-1">₹0</p>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm space-y-3">
+            <h3 class="font-bold text-sm text-messo-text">Quick Actions</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button type="button" onclick="openProductFormModal()" class="px-3 rounded-xl bg-messo-primary text-white text-xs font-bold hover:bg-messo-dark transition">
+                + Add New Product
+              </button>
+              <button type="button" onclick="switchTab('orders'); setOrderFilter('Pending');" class="px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold hover:bg-amber-100 transition">
+                View Pending Orders
+              </button>
+              <button type="button" onclick="switchTab('settings')" class="px-3 rounded-xl bg-messo-soft border border-[#F5C6EC] text-messo-primary text-xs font-bold hover:bg-messo-tint transition">
+                UPI &amp; Store Settings
+              </button>
+              <button type="button" onclick="switchTab('settings'); scrollToFirebaseCard();" class="px-3 rounded-xl bg-messo-bg border border-messo-border text-messo-text text-xs font-bold hover:bg-gray-200 transition">
+                Connect Firebase
+              </button>
+            </div>
+          </div>
+
+          <!-- Notice when 0 products exist -->
+          <div id="dash-empty-products" class="bg-messo-soft border border-[#F5C6EC] rounded-2xl p-5 text-center space-y-2">
+            <p class="font-extrabold text-sm text-messo-primary">No products added yet!</p>
+            <p class="text-xs text-messo-sub">Add your first product with photos and an Instagram Reel / YouTube video so customers can start ordering on Messo.</p>
+            <button type="button" onclick="openProductFormModal()" class="px-5 rounded-xl bg-messo-primary text-white text-xs font-bold shadow-sm hover:bg-messo-dark transition">
+              + Add Your First Product
+            </button>
+          </div>
+
+          <!-- Recent Orders Preview -->
+          <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-messo-text">Recent Orders</h3>
+              <button type="button" onclick="switchTab('orders')" class="min-h-0 text-xs font-bold text-messo-primary hover:underline">View All →</button>
+            </div>
+            <div id="dash-recent-orders" class="space-y-2 text-xs text-messo-sub"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: PRODUCTS ==================== -->
+        <section id="tab-products" class="hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <h2 class="font-extrabold text-lg text-messo-text">Products Inventory</h2>
+                <p class="text-xs text-messo-sub">Add products with photo &amp; video (Instagram Reel, YouTube, or MP4).</p>
+              </div>
+              <button type="button" onclick="openProductFormModal()" class="px-5 rounded-xl bg-messo-primary hover:bg-messo-dark text-white text-sm font-bold shadow-sm transition shrink-0">
+                + Add Product
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input
+                id="prod-search"
+                type="text"
+                oninput="renderProducts()"
+                placeholder="Search products..."
+                class="sm:col-span-2 px-3.5 h-11 rounded-xl border border-messo-border bg-messo-bg focus:bg-white focus:border-messo-primary text-sm outline-none"
+              />
+              <select
+                id="prod-cat-filter"
+                onchange="renderProducts()"
+                class="px-3 h-11 rounded-xl border border-messo-border bg-white text-sm font-semibold outline-none focus:border-messo-primary"
+              >
+                <option value="All">All Categories</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="products-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+          <div id="products-empty" class="hidden bg-white rounded-2xl border border-messo-border p-10 text-center space-y-3 shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-messo-tint text-messo-primary flex items-center justify-center mx-auto text-2xl">📦</div>
+            <h3 class="font-extrabold text-base text-messo-text">No products listed yet</h3>
+            <p class="text-xs text-messo-sub max-w-sm mx-auto">Tap "+ Add Product" to list your first item with photos and a promotional video.</p>
+            <button type="button" onclick="openProductFormModal()" class="px-5 rounded-xl bg-messo-primary text-white text-xs font-bold shadow-sm">
+              + Add Product
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: ORDERS ==================== -->
+        <section id="tab-orders" class="hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm space-y-3">
+            <div>
+              <h2 class="font-extrabold text-lg text-messo-text">Orders &amp; Payment Verification</h2>
+              <p class="text-xs text-messo-sub">Verify 12-digit UTR numbers before marking orders as shipped.</p>
+            </div>
+            <div id="order-filter-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div id="orders-list" class="space-y-3"></div>
+          <div id="orders-empty" class="hidden bg-white rounded-2xl border border-messo-border p-10 text-center space-y-2 shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-messo-tint text-messo-primary flex items-center justify-center mx-auto text-2xl">🧾</div>
+            <h3 class="font-extrabold text-base text-messo-text">No orders yet</h3>
+            <p class="text-xs text-messo-sub max-w-sm mx-auto">Customer orders with UTR payment references will appear here in real time.</p>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: SETTINGS ==================== -->
+        <section id="tab-settings" class="hidden space-y-4">
+          <!-- Card 1: Payment & UPI Setup -->
+          <div class="bg-white rounded-2xl border border-messo-border p-4 sm:p-5 shadow-sm space-y-4">
+            <div>
+              <h2 class="font-extrabold text-base text-messo-text">Payment &amp; UPI Setup</h2>
+              <p class="text-xs text-messo-sub">All customer payments (GPay, PhonePe, Paytm) go directly to this UPI ID.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-messo-text mb-1">Store Name</label>
+                <input id="set-store-name" type="text" placeholder="Messo" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-messo-text mb-1">Payee Display Name (in UPI App)</label>
+                <input id="set-payee-name" type="text" oninput="checkPayeeWarning()" placeholder="Messo Store" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+                <p id="payee-warning" class="hidden text-[11px] font-semibold text-messo-amber mt-1">Recommended: Enter "Messo Store" so buyers see a trusted brand name.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-messo-text mb-1">UPI ID *</label>
+                <input id="set-upi-id" type="text" placeholder="example@okaxis" class="w-full h-11 px-3.5 rounded-xl border border-messo-border font-mono text-sm outline-none focus:border-messo-primary" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-messo-text mb-1">WhatsApp Support Number (10-digit)</label>
+                <input id="set-whatsapp" type="tel" maxlength="10" inputmode="numeric" placeholder="9876543210" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+              </div>
+            </div>
+
+            <!-- Payment App Toggles -->
+            <div class="grid grid-cols-3 gap-2">
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl border border-messo-border bg-messo-bg cursor-pointer">
+                <span class="text-xs font-bold">GPay</span>
+                <input id="set-gpay" type="checkbox" class="w-4 h-4 accent-[#9F2089]" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl border border-messo-border bg-messo-bg cursor-pointer">
+                <span class="text-xs font-bold">PhonePe</span>
+                <input id="set-phonepe" type="checkbox" class="w-4 h-4 accent-[#9F2089]" />
+              </label>
+              <label class="flex items-center justify-between gap-2 p-3 rounded-xl border border-messo-border bg-messo-bg cursor-pointer">
+                <span class="text-xs font-bold">Paytm</span>
+                <input id="set-paytm" type="checkbox" class="w-4 h-4 accent-[#9F2089]" />
+              </label>
+            </div>
+
+            <!-- Dynamic UPI QR Preview -->
+            <div class="bg-messo-soft border border-[#F5C6EC] rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div id="qr-preview-box" class="w-32 h-32 rounded-xl bg-white border border-messo-border flex items-center justify-center overflow-hidden shrink-0">
+                <span class="text-[11px] text-messo-sub text-center px-2">Tap Preview QR</span>
+              </div>
+              <div class="space-y-2 text-center sm:text-left">
+                <p class="text-xs font-bold text-messo-text">Verify Your UPI ID with a Live Test QR</p>
+                <p id="qr-preview-uri" class="text-[11px] text-messo-sub font-mono break-all">upi://pay?pa=...&amp;pn=Messo%20Store&amp;cu=INR</p>
+                <div class="flex flex-wrap justify-center sm:justify-start gap-2">
+                  <button type="button" onclick="generateTestQr()" class="px-4 rounded-xl bg-white border border-messo-primary text-messo-primary text-xs font-bold hover:bg-messo-tint transition">
+                    Preview ₹1 Test QR
+                  </button>
+                  <button type="button" onclick="savePaymentSettings()" class="px-5 rounded-xl bg-messo-primary hover:bg-messo-dark text-white text-xs font-bold shadow-sm transition">
+                    Save Payment Settings
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Admin Security (PIN Change) -->
+          <div class="bg-white rounded-2xl border border-messo-border p-4 sm:p-5 shadow-sm space-y-3">
+            <div>
+              <h2 class="font-extrabold text-base text-messo-text">Admin Security (4-Digit PIN)</h2>
+              <p class="text-xs text-messo-sub">Update the PIN required to unlock Messo Admin.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input id="pin-current" type="password" inputmode="numeric" maxlength="4" placeholder="Current PIN" class="h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+              <input id="pin-new" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN" class="h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+              <input id="pin-confirm" type="password" inputmode="numeric" maxlength="4" placeholder="Confirm New PIN" class="h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+            </div>
+            <button type="button" onclick="changeAdminPin()" class="px-5 rounded-xl bg-messo-text hover:bg-black text-white text-xs font-bold transition">
+              Update Admin PIN
+            </button>
+          </div>
+
+          <!-- Card 3: Firebase Cloud Sync -->
+          <div id="firebase-settings-card" class="bg-white rounded-2xl border border-messo-border p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-extrabold text-base text-messo-text">Firebase Cloud Sync (koo-koo-wood)</h2>
+                <p class="text-xs text-messo-sub">Paste your Firebase Console web config to sync live with your storefront.</p>
+              </div>
+              <span id="fb-card-status" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
+                Local Mode
+              </span>
+            </div>
+
+            <textarea
+              id="fb-config-input"
+              rows="5"
+              placeholder='Paste firebaseConfig = { apiKey: "...", projectId: "koo-koo-wood", ... } or JSON here'
+              class="w-full p-3 rounded-xl border border-messo-border bg-messo-bg focus:bg-white font-mono text-xs outline-none focus:border-messo-primary"
+            ></textarea>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="connectFirebaseFromInput()" class="px-5 rounded-xl bg-messo-primary hover:bg-messo-dark text-white text-xs font-bold shadow-sm transition">
+                Connect &amp; Save Firebase
+              </button>
+              <button type="button" onclick="disconnectFirebase()" class="px-4 rounded-xl border border-messo-border bg-white text-messo-sub text-xs font-bold hover:bg-messo-bg transition">
+                Disconnect / Use Local Mode
+              </button>
+            </div>
+
+            <!-- Read-only Schema Summary -->
+            <div class="bg-messo-bg border border-messo-border rounded-xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-messo-text">Firestore Schema Summary</span>
+                <button type="button" onclick="copySchemaSummary()" class="min-h-0 px-3 py-1 rounded-lg bg-white border border-messo-border text-[11px] font-bold text-messo-primary hover:bg-messo-tint transition">
+                  Copy Schema Summary
+                </button>
+              </div>
+              <pre id="schema-summary-text" class="text-[11px] font-mono text-messo-sub whitespace-pre-wrap leading-relaxed">Collections:
+• products: { id, name, category, price, mrp, description, imageUrl, extraImages[], videoUrl, videoEmbedUrl, videoType, inStock, createdAt, updatedAt }
+• orders: { id, orderId, customerName, phone, address, city, pincode, items[], totalAmount, paymentMethod, utrNumber, status, createdAt }
+• settings/store: { storeName, upiId, payeeName, enableGPay, enablePhonePe, enablePaytm, whatsappNumber, adminPin, updatedAt }</pre>
+            </div>
+          </div>
+
+          <!-- Card 4: Backup & Restore -->
+          <div class="bg-white rounded-2xl border border-messo-border p-4 sm:p-5 shadow-sm space-y-3">
+            <div>
+              <h2 class="font-extrabold text-base text-messo-text">Backup &amp; Restore</h2>
+              <p class="text-xs text-messo-sub">Export or import your product catalog as a JSON file.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="exportProductsJson()" class="px-4 rounded-xl bg-messo-soft border border-[#F5C6EC] text-messo-primary text-xs font-bold hover:bg-messo-tint transition">
+                ↓ Export Products (JSON)
+              </button>
+              <label class="min-h-[44px] px-4 rounded-xl bg-white border border-messo-border text-messo-text text-xs font-bold inline-flex items-center cursor-pointer hover:bg-messo-bg transition">
+                ↑ Import Products (JSON)
+                <input type="file" accept="application/json,.json" onchange="importProductsJson(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="confirmClearLocalData()" class="px-4 rounded-xl bg-red-50 border border-red-200 text-messo-red text-xs font-bold hover:bg-red-100 transition">
+                Clear All Local Data
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-messo-border shadow-lg grid grid-cols-4 h-16">
+      <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Dashboard
+      </button>
+      <button type="button" data-tab="products" onclick="switchTab('products')" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        Products
+      </button>
+      <button type="button" data-tab="orders" onclick="switchTab('orders')" class="nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"/></svg>
+        Orders
+        <span id="mob-pending-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-messo-amber"></span>
+      </button>
+      <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- ADD / EDIT PRODUCT MODAL                                  -->
+  <!-- ========================================================= -->
+  <div id="product-form-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl max-h-[94vh] flex flex-col overflow-hidden animate-fade-up shadow-2xl">
+      <div class="px-4 py-3 border-b border-messo-border flex items-center justify-between shrink-0">
+        <h3 id="pf-title" class="font-extrabold text-base text-messo-text">Add New Product</h3>
+        <button type="button" onclick="closeProductFormModal()" class="w-10 h-10 min-h-0 rounded-full bg-messo-bg font-bold">✕</button>
+      </div>
+
+      <form id="product-form" onsubmit="saveProductForm(event)" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <input id="pf-id" type="hidden" />
+
+        <!-- Product Name -->
+        <div>
+          <label class="block text-xs font-bold text-messo-text mb-1">Product Name *</label>
+          <input id="pf-name" type="text" required placeholder="e.g. Wooden Ride-On Scooter" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+        </div>
+
+        <!-- Category + Quick Chips -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-messo-text">Category</label>
+          <input id="pf-category" type="text" placeholder="Toys, Home & Kitchen, Fashion..." class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setCategoryChip('Toys')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Toys</button>
+            <button type="button" onclick="setCategoryChip('Home & Kitchen')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Home &amp; Kitchen</button>
+            <button type="button" onclick="setCategoryChip('Electronics')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Electronics</button>
+            <button type="button" onclick="setCategoryChip('Kids')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Kids</button>
+            <button type="button" onclick="setCategoryChip('Decor')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Decor</button>
+            <button type="button" onclick="setCategoryChip('Accessories')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Accessories</button>
+            <button type="button" onclick="setCategoryChip('Hardware')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Hardware</button>
+            <button type="button" onclick="setCategoryChip('Fashion')" class="min-h-0 px-2.5 py-1 rounded-full bg-messo-soft border border-[#F5C6EC] text-[11px] font-bold text-messo-primary">Fashion</button>
+          </div>
+        </div>
+
+        <!-- Price & MRP with live % OFF badge -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-messo-text mb-1">Selling Price (₹) *</label>
+            <input id="pf-price" type="number" min="1" required oninput="updateDiscountPreview()" placeholder="999" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-messo-text mb-1">MRP (₹) <span id="pf-off-badge" class="hidden ml-1 px-1.5 py-0.5 rounded bg-messo-mint text-messo-green text-[10px] font-bold">0% OFF</span></label>
+            <input id="pf-mrp" type="number" min="0" oninput="updateDiscountPreview()" placeholder="1499" class="w-full h-11 px-3.5 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary" />
+          </div>
+        </div>
+
+        <!-- Stock Toggle -->
+        <label class="flex items-center justify-between p-3 rounded-xl border border-messo-border bg-messo-bg cursor-pointer">
+          <div>
+            <p class="text-xs font-bold text-messo-text">Stock Availability</p>
+            <p class="text-[11px] text-messo-sub">Turn off to temporarily hide from buyers</p>
+          </div>
+          <input id="pf-instock" type="checkbox" checked class="w-5 h-5 accent-[#038D63]" />
+        </label>
+
+        <!-- Product Photo Upload / URL Toggle -->
+        <div class="space-y-2.5 border border-messo-border rounded-2xl p-3.5 bg-messo-bg/60">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-messo-text">Product Photo *</span>
+            <div class="inline-flex rounded-lg bg-white border border-messo-border p-0.5">
+              <button type="button" id="img-tab-upload" onclick="setImageMode('upload')" class="min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold bg-messo-primary text-white">Upload</button>
+              <button type="button" id="img-tab-url" onclick="setImageMode('url')" class="min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold text-messo-sub">Image URL</button>
+            </div>
+          </div>
+
+          <div id="img-mode-upload" class="space-y-2">
+            <label class="flex flex-col items-center justify-center p-4 border-2 border-dashed border-[#E5B8DE] rounded-xl bg-white cursor-pointer hover:bg-messo-soft transition">
+              <span class="text-xs font-bold text-messo-primary">📷 Tap to Upload from Phone / Gallery</span>
+              <span id="pf-img-size" class="text-[11px] text-messo-sub mt-0.5">Auto-compressed to max 720px JPEG</span>
+              <input id="pf-img-file" type="file" accept="image/*" onchange="handleProductImageUpload(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div id="img-mode-url" class="hidden">
+            <input id="pf-img-url" type="url" oninput="handleProductImageUrl(this.value)" placeholder="https://example.com/product.jpg" class="w-full h-11 px-3.5 rounded-xl border border-messo-border bg-white text-sm outline-none focus:border-messo-primary" />
+          </div>
+
+          <!-- Instant Photo Preview -->
+          <div id="pf-img-preview-wrap" class="hidden">
+            <div class="relative w-32 h-32 rounded-xl overflow-hidden border border-messo-border bg-white">
+              <img id="pf-img-preview" src="" alt="Preview" class="w-full h-full object-cover" />
+              <button type="button" onclick="clearProductImage()" class="min-h-0 w-6 h-6 rounded-full bg-black/70 text-white text-xs font-bold absolute top-1 right-1">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Video Link + Auto Embed Preview -->
+        <div class="space-y-2.5 border border-messo-border rounded-2xl p-3.5 bg-messo-bg/60">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-messo-text">Product Video (Shows below photo)</span>
+            <span id="pf-video-type-badge" class="px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 text-[10px] font-bold">No Video</span>
+          </div>
+          <input
+            id="pf-video-url"
+            type="url"
+            oninput="handleVideoUrlInput(this.value)"
+            placeholder="Paste Instagram Reel, YouTube Shorts, or MP4 URL"
+            class="w-full h-11 px-3.5 rounded-xl border border-messo-border bg-white text-sm outline-none focus:border-messo-primary"
+          />
+
+          <!-- Live Video Preview Directly Below Photo -->
+          <div id="pf-video-preview" class="hidden rounded-xl overflow-hidden border border-messo-border bg-black"></div>
+
+          <!-- Expandable Helper Card -->
+          <details class="bg-white rounded-xl border border-messo-border p-3 text-xs">
+            <summary class="font-bold text-messo-primary cursor-pointer">How to add Instagram Promotional Video?</summary>
+            <ul class="list-disc pl-4 mt-2 space-y-1 text-messo-sub leading-relaxed">
+              <li><strong>Public Instagram Reel:</strong> Open the Reel → Share → Copy link (<code>instagram.com/reel/...</code>) and paste above. It auto-converts to an embed player!</li>
+              <li><strong>YouTube Shorts (Recommended):</strong> Upload your video to YouTube Shorts and paste the link — loads fastest on mobile Safari &amp; Chrome.</li>
+              <li><strong>Direct MP4 Link:</strong> Upload MP4 to Cloudinary or Firebase Storage and paste the <code>.mp4</code> URL for native inline playback.</li>
+            </ul>
+          </details>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-xs font-bold text-messo-text mb-1">Description / Product Highlights</label>
+          <textarea id="pf-desc" rows="3" placeholder="Material, size, key features, delivery info..." class="w-full p-3 rounded-xl border border-messo-border text-sm outline-none focus:border-messo-primary"></textarea>
+        </div>
+
+        <div class="pt-1 flex gap-2">
+          <button type="button" onclick="closeProductFormModal()" class="flex-1 rounded-xl border border-messo-border bg-white text-messo-text font-bold text-sm hover:bg-messo-bg transition">
+            Cancel
+          </button>
+          <button id="pf-save-btn" type="submit" class="flex-[2] rounded-xl bg-messo-primary hover:bg-messo-dark text-white font-bold text-sm shadow-sm transition">
+            Save Product
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CUSTOMER MOBILE PREVIEW MODAL (Photo -> Video Below)      -->
+  <!-- ========================================================= -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-[1px] flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-sm rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-fade-up border-4 border-gray-900">
+      <div class="px-4 py-2.5 border-b border-messo-border flex items-center justify-between bg-messo-bg shrink-0">
+        <span class="text-[11px] font-extrabold text-messo-primary uppercase tracking-wider">Customer Mobile Preview</span>
+        <button type="button" onclick="closePreviewModal()" class="min-h-0 w-8 h-8 rounded-full bg-white border border-messo-border font-bold text-xs">✕</button>
+      </div>
+      <div id="preview-modal-body" class="flex-1 overflow-y-auto p-3.5 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT APPLICATION ENGINE                             -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Storage Keys
+      const LS = {
+        PIN: 'messo_admin_pin',
+        PRODUCTS: 'messo_products',
+        ORDERS: 'messo_orders',
+        SETTINGS: 'messo_settings',
+        FB_CONFIG: 'messo_firebase_config'
+      };
+
+      const DEFAULT_SETTINGS = {
+        storeName: 'Messo',
+        upiId: 'gamanarampatel5153-4@okaxis',
+        payeeName: 'Messo Store',
+        enableGPay: true,
+        enablePhonePe: true,
+        enablePaytm: true,
+        whatsappNumber: '',
+        adminPin: '1234',
+        updatedAt: ''
+      };
+
+      // App State
+      const state = {
+        tab: 'dashboard',
+        pinEntry: '',
+        firebaseActive: false,
+        db: null,
+        unsubProducts: null,
+        unsubOrders: null,
+        unsubSettings: null,
+        products: [],
+        orders: [],
+        settings: { ...DEFAULT_SETTINGS },
+        orderFilter: 'All',
+        imageMode: 'upload',
+        formImageUrl: '',
+        formVideoMeta: { videoUrl: '', videoEmbedUrl: '', videoType: 'none' }
+      };
+
+      // Helpers
+      const $ = (id) => document.getElementById(id);
+      const fmtINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+      const calcOff = (price, mrp) => (!mrp || mrp <= price) ? 0 : Math.round(((mrp - price) / mrp) * 100);
+      const esc = (str) => String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      function readLS(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch { return fallback; }
+      }
+      function writeLS(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+      }
+
+      function toast(msg, type = 'ok') {
+        const box = $('toast-container');
+        const el = document.createElement('div');
+        const cls = type === 'err' ? 'bg-messo-red' : type === 'info' ? 'bg-messo-primary' : 'bg-messo-green';
+        el.className = `${cls} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold text-center animate-fade-up`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2800);
+      }
+
+      function confirmDialog(title, message, okLabel = 'Delete') {
+        return new Promise((resolve) => {
+          $('confirm-title').textContent = title;
+          $('confirm-message').textContent = message;
+          $('confirm-ok-btn').textContent = okLabel;
+          $('confirm-modal').classList.remove('hidden');
+
+          const cleanup = (res) => {
+            $('confirm-modal').classList.add('hidden');
+            $('confirm-ok-btn').onclick = null;
+            $('confirm-cancel-btn').onclick = null;
+            resolve(res);
+          };
+          $('confirm-ok-btn').onclick = () => cleanup(true);
+          $('confirm-cancel-btn').onclick = () => cleanup(false);
+        });
+      }
+
+      function getActivePin() {
+        return String(state.settings.adminPin || localStorage.getItem(LS.PIN) || '1234');
+      }
+
+      // =========================================================
+      // VIDEO URL PARSER (Instagram Reel, YouTube, Direct MP4)
+      // =========================================================
+      function parseVideoUrl(raw) {
+        const url = String(raw || '').trim();
+        if (!url) return { videoUrl: '', videoEmbedUrl: '', videoType: 'none' };
+
+        // Instagram Reel / Post / TV
+        const igMatch = url.match(/instagram\.com\/(?:reel|p|tv)\/([A-Za-z0-9_-]+)/i);
+        if (igMatch && igMatch[1]) {
+          return {
+            videoUrl: url,
+            videoEmbedUrl: `https://www.instagram.com/reel/${igMatch[1]}/embed/`,
+            videoType: 'instagram'
+          };
+        }
+
+        // YouTube / Shorts / youtu.be
+        const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+        if (ytMatch && ytMatch[1]) {
+          return {
+            videoUrl: url,
+            videoEmbedUrl: `https://www.youtube.com/embed/${ytMatch[1]}`,
+            videoType: 'youtube'
+          };
+        }
+
+        // Direct MP4 / WebM / MOV
+        if (/\.(mp4|webm|mov)(\?.*)?$/i.test(url) || url.startsWith('data:video/')) {
+          return {
+            videoUrl: url,
+            videoEmbedUrl: url,
+            videoType: 'mp4'
+          };
+        }
+
+        // Fallback treat as mp4 if HTTPS URL
+        return { videoUrl: url, videoEmbedUrl: url, videoType: 'mp4' };
+      }
+
+      function buildVideoEmbedHtml(meta, maxHeightClass = 'max-h-[400px]') {
+        if (!meta || meta.videoType === 'none' || !meta.videoEmbedUrl) return '';
+        if (meta.videoType === 'instagram') {
+          return `<iframe src="${esc(meta.videoEmbedUrl)}" class="w-full h-[420px] border-0 bg-white" loading="lazy" allowfullscreen></iframe>`;
+        }
+        if (meta.videoType === 'youtube') {
+          return `<div class="relative w-full aspect-video bg-black"><iframe src="${esc(meta.videoEmbedUrl)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+        }
+        return `<video controls playsinline preload="metadata" class="w-full bg-black ${maxHeightClass}"><source src="${esc(meta.videoEmbedUrl)}" /></video>`;
+      }
+
+      function videoBadgeHtml(type) {
+        if (type === 'instagram') return '<span class="px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 text-[10px] font-bold">IG Reel</span>';
+        if (type === 'youtube') return '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">YT Video</span>';
+        if (type === 'mp4') return '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">MP4</span>';
+        return '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold">No Video</span>';
+      }
+
+      // =========================================================
+      // PIN LOGIN GATE
+      // =========================================================
+      function renderPinDots() {
+        const dots = document.querySelectorAll('.pin-dot');
+        dots.forEach((dot, idx) => {
+          if (idx < state.pinEntry.length) {
+            dot.className = 'pin-dot w-4 h-4 rounded-full border-2 border-messo-primary bg-messo-primary transition';
+          } else {
+            dot.className = 'pin-dot w-4 h-4 rounded-full border-2 border-messo-border bg-messo-bg transition';
+          }
+        });
+      }
+
+      window.pressPinDigit = function (d) {
+        if (state.pinEntry.length >= 4) return;
+        state.pinEntry += d;
+        $('login-error').classList.add('hidden');
+        renderPinDots();
+        if (state.pinEntry.length === 4) {
+          setTimeout(window.submitPinLogin, 120);
+        }
+      };
+      window.backspacePin = function () {
+        state.pinEntry = state.pinEntry.slice(0, -1);
+        renderPinDots();
+      };
+      window.clearPinInput = function () {
+        state.pinEntry = '';
+        renderPinDots();
+      };
+      window.submitPinLogin = function () {
+        if (state.pinEntry === getActivePin()) {
+          $('login-screen').classList.add('hidden');
+          $('admin-app').classList.remove('hidden');
+          state.pinEntry = '';
+          renderPinDots();
+          switchTab(state.tab || 'dashboard');
+        } else {
+          $('login-error').classList.remove('hidden');
+          const card = $('login-card');
+          card.classList.remove('animate-shake');
+          void card.offsetWidth;
+          card.classList.add('animate-shake');
+          state.pinEntry = '';
+          renderPinDots();
+        }
+      };
+      window.lockAdminPanel = function () {
+        $('admin-app').classList.add('hidden');
+        $('login-screen').classList.remove('hidden');
+        state.pinEntry = '';
+        renderPinDots();
+        toast('Admin panel locked', 'info');
+      };
+
+      // =========================================================
+      // FIREBASE COMPAT INIT & LOCAL FALLBACK
+      // =========================================================
+      function updateConnectionUI() {
+        const badge = $('connection-badge');
+        const dot = $('conn-dot');
+        const text = $('conn-text');
+        const cardBadge = $('fb-card-status');
+        if (state.firebaseActive) {
+          badge.className = 'min-h-0 h-5 px-2 rounded-full bg-messo-mint text-messo-green text-[10px] font-bold inline-flex items-center gap-1 hover:opacity-85 transition';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-messo-green';
+          text.textContent = 'Firebase Live (koo-koo-wood)';
+          cardBadge.className = 'px-3 py-1 rounded-full bg-messo-mint text-messo-green text-[11px] font-bold';
+          cardBadge.textContent = 'Connected: koo-koo-wood';
+        } else {
+          badge.className = 'min-h-0 h-5 px-2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold inline-flex items-center gap-1 hover:opacity-85 transition';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+          text.textContent = 'Local Mode — Tap to connect Firebase';
+          cardBadge.className = 'px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold';
+          cardBadge.textContent = 'Local Mode';
+        }
+      }
+
+      function detachListeners() {
+        if (state.unsubProducts) { state.unsubProducts(); state.unsubProducts = null; }
+        if (state.unsubOrders) { state.unsubOrders(); state.unsubOrders = null; }
+        if (state.unsubSettings) { state.unsubSettings(); state.unsubSettings = null; }
+      }
+
+      function loadLocalData() {
+        state.products = readLS(LS.PRODUCTS, []);
+        state.orders = readLS(LS.ORDERS, []);
+        const savedSet = readLS(LS.SETTINGS, {});
+        state.settings = { ...DEFAULT_SETTINGS, ...savedSet };
+        if (localStorage.getItem(LS.PIN)) state.settings.adminPin = localStorage.getItem(LS.PIN);
+        renderAll();
+      }
+
+      function initFirebaseIfConfigured() {
+        const rawCfg = localStorage.getItem(LS.FB_CONFIG);
+        if (!rawCfg) {
+          state.firebaseActive = false;
+          updateConnectionUI();
+          loadLocalData();
+          return;
+        }
+        try {
+          const cfg = JSON.parse(rawCfg);
+          if (!cfg || !cfg.apiKey || !cfg.projectId) throw new Error('Incomplete config');
+          detachListeners();
+          if (typeof firebase !== 'undefined') {
+            let app;
+            if (!firebase.apps.length) {
+              app = firebase.initializeApp(cfg);
+            } else {
+              app = firebase.apps[0];
+            }
+            state.db = firebase.firestore(app);
+            state.firebaseActive = true;
+            $('fb-config-input').value = JSON.stringify(cfg, null, 2);
+            attachFirestoreListeners();
+            updateConnectionUI();
+          } else {
+            throw new Error('Firebase SDK not loaded');
+          }
+        } catch (err) {
+          console.warn('Firebase fallback to Local Mode:', err.message);
+          state.firebaseActive = false;
+          updateConnectionUI();
+          loadLocalData();
+        }
+      }
+
+      function attachFirestoreListeners() {
+        if (!state.db) return;
+        state.unsubProducts = state.db.collection('products').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+            list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            state.products = list;
+            renderAll();
+          },
+          () => toast('Firestore products sync paused', 'err')
+        );
+
+        state.unsubOrders = state.db.collection('orders').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+            list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            state.orders = list;
+            renderAll();
+          },
+          () => toast('Firestore orders sync paused', 'err')
+        );
+
+        state.unsubSettings = state.db.collection('settings').doc('store').onSnapshot(
+          (doc) => {
+            if (doc.exists) {
+              state.settings = { ...DEFAULT_SETTINGS, ...doc.data() };
+              if (state.settings.adminPin) localStorage.setItem(LS.PIN, String(state.settings.adminPin));
+              populateSettingsForm();
+            }
+          }
+        );
+      }
+
+      function parseConfigInputSafe(raw) {
+        let s = String(raw || '').trim();
+        if (!s) throw new Error('Config is empty');
+        // Extract object literal if user pasted `const firebaseConfig = { ... };`
+        const start = s.indexOf('{');
+        const end = s.lastIndexOf('}');
+        if (start === -1 || end === -1) throw new Error('No config object { ... } found');
+        s = s.slice(start, end + 1);
+        // Strip single-line comments
+        s = s.replace(/\/\/.*$/gm, '');
+        // Wrap unquoted keys in double quotes
+        s = s.replace(/([{,]\s*)([A-Za-z0-9_]+)\s*:/g, '$1"$2":');
+        // Convert single-quoted values to double quotes
+        s = s.replace(/:\s*'([^']*)'/g, ': "$1"');
+        // Strip trailing commas
+        s = s.replace(/,\s*([}\]])/g, '$1');
+        const parsed = JSON.parse(s);
+        if (!parsed.apiKey || !parsed.projectId) throw new Error('Config must include apiKey and projectId');
+        return parsed;
+      }
+
+      window.connectFirebaseFromInput = function () {
+        try {
+          const cfg = parseConfigInputSafe($('fb-config-input').value);
+          localStorage.setItem(LS.FB_CONFIG, JSON.stringify(cfg));
+          toast('Firebase config saved! Reconnecting...', 'info');
+          setTimeout(() => location.reload(), 450);
+        } catch (err) {
+          toast('Invalid config: ' + err.message, 'err');
+        }
+      };
+
+      window.disconnectFirebase = async function () {
+        const ok = await confirmDialog('Disconnect Firebase?', 'App will switch to Local Mode (data stored in this browser only).', 'Disconnect');
+        if (!ok) return;
+        detachListeners();
+        localStorage.removeItem(LS.FB_CONFIG);
+        state.firebaseActive = false;
+        state.db = null;
+        $('fb-config-input').value = '';
+        updateConnectionUI();
+        loadLocalData();
+        toast('Switched to Local Mode', 'info');
+      };
+
+      // =========================================================
+      // NAVIGATION
+      // =========================================================
+      window.switchTab = function (tab) {
+        state.tab = tab;
+        ['dashboard', 'products', 'orders', 'settings'].forEach((t) => {
+          $(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('.nav-btn-desktop').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'nav-btn-desktop w-full px-4 rounded-xl flex items-center justify-between gap-3 text-sm font-bold bg-messo-tint text-messo-primary transition text-left'
+            : 'nav-btn-desktop w-full px-4 rounded-xl flex items-center justify-between gap-3 text-sm font-bold text-messo-sub hover:bg-white transition text-left';
+        });
+        document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-messo-primary'
+            : 'nav-btn-mobile relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-messo-sub';
+        });
+        if (tab === 'settings') populateSettingsForm();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      window.scrollToFirebaseCard = function () {
+        setTimeout(() => {
+          $('firebase-settings-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      };
+
+      // =========================================================
+      // RENDER ALL
+      // =========================================================
+      function renderAll() {
+        renderDashboard();
+        renderProducts();
+        renderOrders();
+      }
+
+      function renderDashboard() {
+        const pendingCount = state.orders.filter((o) => o.status === 'Pending').length;
+        const verifiedRev = state.orders
+          .filter((o) => ['Verified', 'Shipped', 'Delivered'].includes(o.status))
+          .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+
+        $('stat-products').textContent = state.products.length;
+        $('stat-orders').textContent = state.orders.length;
+        $('stat-pending').textContent = pendingCount;
+        $('stat-revenue').textContent = fmtINR(verifiedRev);
+
+        $('nav-prod-count').textContent = state.products.length;
+        $('nav-pending-count').textContent = pendingCount;
+        $('mob-pending-dot').classList.toggle('hidden', pendingCount === 0);
+
+        $('dash-empty-products').classList.toggle('hidden', state.products.length > 0);
+
+        const recentBox = $('dash-recent-orders');
+        const recent = state.orders.slice(0, 5);
+        if (!recent.length) {
+          recentBox.innerHTML = '<p class="text-center py-4 text-messo-sub">No orders yet — new orders with UTR will appear here.</p>';
+        } else {
+          recentBox.innerHTML = recent.map((o) => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-messo-bg border border-messo-border">
+              <div class="min-w-0">
+                <p class="font-bold text-messo-text truncate">#${esc(o.orderId || o.id)} • ${esc(o.customerName)}</p>
+                <p class="text-[11px] text-messo-sub truncate">UTR: ${esc(o.utrNumber || o.utr || '—')}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-extrabold text-messo-text">${fmtINR(o.totalAmount)}</p>
+                ${statusBadgeHtml(o.status)}
+              </div>
+            </div>`).join('');
+        }
+      }
+
+      // =========================================================
+      // PRODUCTS CRUD
+      // =========================================================
+      window.renderProducts = function () {
+        const q = ($('prod-search').value || '').trim().toLowerCase();
+        const catFilter = $('prod-cat-filter').value || 'All';
+
+        // Refresh category dropdown options
+        const cats = ['All', ...new Set(state.products.map((p) => p.category).filter(Boolean))];
+        const sel = $('prod-cat-filter');
+        const prev = sel.value;
+        sel.innerHTML = cats.map((c) => `<option value="${esc(c)}">${esc(c === 'All' ? 'All Categories' : c)}</option>`).join('');
+        sel.value = cats.includes(prev) ? prev : 'All';
+
+        const filtered = state.products.filter((p) => {
+          const matchCat = catFilter === 'All' || p.category === catFilter;
+          const matchQ = !q || (p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
+
+        const listEl = $('products-list');
+        const emptyEl = $('products-empty');
+        if (!filtered.length) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        listEl.innerHTML = filtered.map((p) => {
+          const off = calcOff(p.price, p.mrp);
+          const thumb = p.imageUrl || 'https://placehold.co/160x160/FDE8F7/9F2089?text=Messo';
+          return `
+            <article class="bg-white rounded-2xl border border-messo-border p-3.5 shadow-sm flex flex-col gap-3">
+              <div class="flex gap-3">
+                <img src="${esc(thumb)}" alt="${esc(p.name)}" onerror="this.src='https://placehold.co/160x160/FDE8F7/9F2089?text=Messo'" class="w-20 h-20 rounded-xl object-cover bg-messo-soft border border-messo-border shrink-0" />
+                <div class="flex-1 min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full bg-messo-soft text-messo-primary text-[10px] font-bold">${esc(p.category || 'General')}</span>
+                    ${videoBadgeHtml(p.videoType)}
+                  </div>
+                  <h3 class="font-bold text-sm text-messo-text line-clamp-2">${esc(p.name)}</h3>
+                  <div class="flex flex-wrap items-baseline gap-1.5">
+                    <span class="font-extrabold text-base text-messo-text">${fmtINR(p.price)}</span>
+                    ${p.mrp > p.price ? `<span class="text-xs text-messo-sub line-through">${fmtINR(p.mrp)}</span>` : ''}
+                    ${off > 0 ? `<span class="text-[11px] font-bold text-messo-green">${off}% off</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-messo-border">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer ${p.inStock !== false ? 'text-messo-green' : 'text-messo-red'}">
+                  <input type="checkbox" ${p.inStock !== false ? 'checked' : ''} onchange="toggleProductStock('${esc(p.id)}', this.checked)" class="w-4 h-4 accent-[#038D63]" />
+                  ${p.inStock !== false ? 'In Stock' : 'Out of Stock'}
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openPreviewModal('${esc(p.id)}')" class="min-h-0 h-9 px-3 rounded-lg bg-messo-soft text-messo-primary text-xs font-bold hover:bg-messo-tint">Preview</button>
+                  <button type="button" onclick="editProduct('${esc(p.id)}')" class="min-h-0 h-9 px-3 rounded-lg bg-messo-bg text-messo-text text-xs font-bold hover:bg-gray-200">Edit</button>
+                  <button type="button" onclick="deleteProduct('${esc(p.id)}')" class="min-h-0 h-9 px-3 rounded-lg bg-red-50 text-messo-red text-xs font-bold hover:bg-red-100">Delete</button>
+                </div>
+              </div>
+            </article>`;
+        }).join('');
+      };
+
+      window.openProductFormModal = function (product = null) {
+        $('product-form').reset();
+        $('pf-id').value = product ? product.id : '';
+        $('pf-title').textContent = product ? 'Edit Product' : 'Add New Product';
+        $('pf-name').value = product ? (product.name || '') : '';
+        $('pf-category').value = product ? (product.category || '') : '';
+        $('pf-price').value = product ? (product.price || '') : '';
+        $('pf-mrp').value = product ? (product.mrp || '') : '';
+        $('pf-desc').value = product ? (product.description || '') : '';
+        $('pf-instock').checked = product ? (product.inStock !== false) : true;
+        updateDiscountPreview();
+
+        // Image setup
+        state.formImageUrl = product ? (product.imageUrl || '') : '';
+        $('pf-img-url').value = (state.formImageUrl && state.formImageUrl.startsWith('http')) ? state.formImageUrl : '';
+        $('pf-img-size').textContent = 'Auto-compressed to max 720px JPEG';
+        setImageMode((state.formImageUrl && state.formImageUrl.startsWith('http')) ? 'url' : 'upload');
+        showImagePreview(state.formImageUrl);
+
+        // Video setup
+        const vUrl = product ? (product.videoUrl || '') : '';
+        $('pf-video-url').value = vUrl;
+        handleVideoUrlInput(vUrl);
+
+        $('product-form-modal').classList.remove('hidden');
+      };
+
+      window.closeProductFormModal = function () {
+        $('pf-video-preview').innerHTML = '';
+        $('product-form-modal').classList.add('hidden');
+      };
+
+      window.setCategoryChip = function (cat) { $('pf-category').value = cat; };
+
+      window.updateDiscountPreview = function () {
+        const p = Number($('pf-price').value) || 0;
+        const m = Number($('pf-mrp').value) || 0;
+        const off = calcOff(p, m);
+        const badge = $('pf-off-badge');
+        if (off > 0) {
+          badge.textContent = `${off}% OFF`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      };
+
+      window.setImageMode = function (mode) {
+        state.imageMode = mode;
+        $('img-mode-upload').classList.toggle('hidden', mode !== 'upload');
+        $('img-mode-url').classList.toggle('hidden', mode !== 'url');
+        $('img-tab-upload').className = mode === 'upload' ? 'min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold bg-messo-primary text-white' : 'min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold text-messo-sub';
+        $('img-tab-url').className = mode === 'url' ? 'min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold bg-messo-primary text-white' : 'min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold text-messo-sub';
+      };
+
+      function showImagePreview(src) {
+        if (src) {
+          $('pf-img-preview').src = src;
+          $('pf-img-preview-wrap').classList.remove('hidden');
+        } else {
+          $('pf-img-preview').src = '';
+          $('pf-img-preview-wrap').classList.add('hidden');
+        }
+      }
+
+      window.clearProductImage = function () {
+        state.formImageUrl = '';
+        $('pf-img-file').value = '';
+        $('pf-img-url').value = '';
+        $('pf-img-size').textContent = 'Auto-compressed to max 720px JPEG';
+        showImagePreview('');
+      };
+
+      window.handleProductImageUpload = function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 720;
+            let w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+            state.formImageUrl = dataUrl;
+            $('pf-img-size').textContent = `Compressed: ${kb} KB (${w}×${h})`;
+            showImagePreview(dataUrl);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      window.handleProductImageUrl = function (val) {
+        state.formImageUrl = String(val || '').trim();
+        showImagePreview(state.formImageUrl);
+      };
+
+      window.handleVideoUrlInput = function (val) {
+        const meta = parseVideoUrl(val);
+        state.formVideoMeta = meta;
+        const badge = $('pf-video-type-badge');
+        const box = $('pf-video-preview');
+        badge.outerHTML = videoBadgeHtml(meta.videoType).replace('<span ', '<span id="pf-video-type-badge" ');
+        if (meta.videoType === 'none') {
+          box.innerHTML = '';
+          box.classList.add('hidden');
+        } else {
+          box.innerHTML = buildVideoEmbedHtml(meta, 'max-h-[300px]');
+          box.classList.remove('hidden');
+        }
+      };
+
+      window.saveProductForm = async function (e) {
+        e.preventDefault();
+        if (!state.formImageUrl) {
+          toast('Please upload a product photo or paste an image URL.', 'err');
+          return;
+        }
+        const nowIso = new Date().toISOString();
+        const existingId = $('pf-id').value.trim();
+        const payload = {
+          name: $('pf-name').value.trim(),
+          category: ($('pf-category').value || 'General').trim(),
+          price: Number($('pf-price').value) || 0,
+          mrp: Number($('pf-mrp').value) || 0,
+          description: $('pf-desc').value.trim(),
+          imageUrl: state.formImageUrl,
+          extraImages: [],
+          videoUrl: state.formVideoMeta.videoUrl,
+          videoEmbedUrl: state.formVideoMeta.videoEmbedUrl,
+          videoType: state.formVideoMeta.videoType,
+          inStock: $('pf-instock').checked,
+          updatedAt: nowIso
+        };
+
+        if (state.firebaseActive && state.db) {
+          try {
+            if (existingId) {
+              await state.db.collection('products').doc(existingId).update(payload);
+            } else {
+              await state.db.collection('products').add({ ...payload, createdAt: nowIso });
+            }
+            toast(existingId ? 'Product updated in Firebase!' : 'Product added to Firebase!');
+            closeProductFormModal();
+          } catch (err) {
+            toast('Save failed: ' + err.message, 'err');
+          }
+        } else {
+          if (existingId) {
+            const idx = state.products.findIndex((x) => x.id === existingId);
+            if (idx !== -1) state.products[idx] = { ...state.products[idx], ...payload };
+          } else {
+            state.products.unshift({ id: 'prod_' + Date.now(), ...payload, createdAt: nowIso });
+          }
+          writeLS(LS.PRODUCTS, state.products);
+          renderAll();
+          toast(existingId ? 'Product updated!' : 'Product added!');
+          closeProductFormModal();
+        }
+      };
+
+      window.editProduct = function (id) {
+        const p = state.products.find((x) => x.id === id);
+        if (p) openProductFormModal(p);
+      };
+
+      window.toggleProductStock = async function (id, inStock) {
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('products').doc(id).update({ inStock, updatedAt: new Date().toISOString() });
+        } else {
+          const p = state.products.find((x) => x.id === id);
+          if (p) { p.inStock = inStock; writeLS(LS.PRODUCTS, state.products); renderAll(); }
+        }
+        toast(inStock ? 'Marked In Stock' : 'Marked Out of Stock', 'info');
+      };
+
+      window.deleteProduct = async function (id) {
+        const ok = await confirmDialog('Delete Product?', 'This will permanently remove the product from Messo.', 'Delete');
+        if (!ok) return;
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('products').doc(id).delete();
+        } else {
+          state.products = state.products.filter((x) => x.id !== id);
+          writeLS(LS.PRODUCTS, state.products);
+          renderAll();
+        }
+        toast('Product deleted', 'info');
+      };
+
+      window.openPreviewModal = function (id) {
+        const p = state.products.find((x) => x.id === id);
+        if (!p) return;
+        const off = calcOff(p.price, p.mrp);
+        const videoHtml = p.videoType && p.videoType !== 'none' ? `
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[11px] font-bold">▶ Product Video</span>
+            <div class="rounded-xl overflow-hidden border border-messo-border bg-black">
+              ${buildVideoEmbedHtml(p, 'max-h-[340px]')}
+            </div>
+          </div>` : '';
+
+        $('preview-modal-body').innerHTML = `
+          <!-- Product Photo -->
+          <div class="aspect-square rounded-2xl overflow-hidden bg-messo-soft border border-messo-border">
+            <img src="${esc(p.imageUrl)}" alt="${esc(p.name)}" class="w-full h-full object-cover" />
+          </div>
+          <!-- Product Video DIRECTLY BELOW Photo -->
+          ${videoHtml}
+          <!-- Details -->
+          <div class="space-y-2">
+            <span class="px-2 py-0.5 rounded-full bg-messo-soft text-messo-primary text-[10px] font-bold">${esc(p.category)}</span>
+            <h3 class="font-extrabold text-base text-messo-text">${esc(p.name)}</h3>
+            <div class="flex items-baseline gap-2">
+              <span class="font-extrabold text-xl text-messo-text">${fmtINR(p.price)}</span>
+              ${p.mrp > p.price ? `<span class="text-xs text-messo-sub line-through">${fmtINR(p.mrp)}</span>` : ''}
+              ${off > 0 ? `<span class="text-xs font-bold text-messo-green">${off}% off</span>` : ''}
+            </div>
+            ${p.description ? `<p class="text-xs text-messo-sub bg-messo-bg p-3 rounded-xl whitespace-pre-line">${esc(p.description)}</p>` : ''}
+            <div class="pt-2 border-t border-messo-border flex flex-wrap gap-1.5">
+              <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border text-[10px] font-bold">Google Pay</span>
+              <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border text-[10px] font-bold">PhonePe</span>
+              <span class="px-2.5 py-1 rounded-lg bg-messo-bg border border-messo-border text-[10px] font-bold">Paytm</span>
+            </div>
+          </div>`;
+        $('preview-modal').classList.remove('hidden');
+      };
+
+      window.closePreviewModal = function () {
+        $('preview-modal-body').innerHTML = '';
+        $('preview-modal').classList.add('hidden');
+      };
+
+      // =========================================================
+      // ORDERS MANAGEMENT
+      // =========================================================
+      const ORDER_STATUSES = ['All', 'Pending', 'Verified', 'Shipped', 'Delivered', 'Cancelled'];
+
+      function statusBadgeHtml(status) {
+        const s = status || 'Pending';
+        const map = {
+          Pending: 'bg-amber-100 text-amber-800',
+          Verified: 'bg-messo-mint text-messo-green',
+          Shipped: 'bg-blue-100 text-blue-800',
+          Delivered: 'bg-emerald-100 text-emerald-800',
+          Cancelled: 'bg-red-100 text-messo-red'
+        };
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${map[s] || 'bg-gray-100 text-gray-700'}">${esc(s)}</span>`;
+      }
+
+      window.setOrderFilter = function (f) {
+        state.orderFilter = f;
+        renderOrders();
+      };
+
+      window.renderOrders = function () {
+        $('order-filter-chips').innerHTML = ORDER_STATUSES.map((s) => {
+          const active = state.orderFilter === s;
+          return `<button type="button" onclick="setOrderFilter('${s}')" class="min-h-0 h-9 px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition ${active ? 'bg-messo-primary text-white shadow-sm' : 'bg-messo-bg text-messo-text hover:bg-messo-tint'}">${s}</button>`;
+        }).join('');
+
+        const list = state.orderFilter === 'All'
+          ? state.orders
+          : state.orders.filter((o) => (o.status || 'Pending') === state.orderFilter);
+
+        const box = $('orders-list');
+        const empty = $('orders-empty');
+        if (!list.length) {
+          box.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        box.innerHTML = list.map((o) => {
+          const utr = o.utrNumber || o.utr || '—';
+          const itemsStr = Array.isArray(o.items) ? o.items.map((i) => `${i.name} ×${i.qty || 1}`).join(', ') : (o.items || 'Product');
+          const cleanPhone = String(o.phone || '').replace(/\D/g, '').slice(-10);
+          const waHref = cleanPhone ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hello ${o.customerName}, regarding your Messo order #${o.orderId || o.id} (${fmtINR(o.totalAmount)}).`)}` : '#';
+          return `
+            <article class="bg-white rounded-2xl border border-messo-border p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-extrabold text-sm text-messo-primary">#${esc(o.orderId || o.id)}</span>
+                  <span class="text-[11px] text-messo-sub ml-2">${o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN') : ''}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-messo-bg border border-messo-border text-[10px] font-bold">${esc(o.paymentMethod || 'UPI')}</span>
+                  ${statusBadgeHtml(o.status)}
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div class="space-y-0.5">
+                  <p class="font-bold text-messo-text">${esc(o.customerName)} • ${esc(o.phone)}</p>
+                  <p class="text-messo-sub">${esc(o.address)}${o.city ? ', ' + esc(o.city) : ''}${o.pincode ? ' - ' + esc(o.pincode) : ''}</p>
+                  <p class="text-messo-text font-medium pt-1">${esc(itemsStr)}</p>
+                </div>
+                <div class="bg-messo-soft border border-[#F5C6EC] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <p class="text-[10px] font-bold uppercase text-messo-primary">12-Digit UTR / Ref</p>
+                    <p class="font-mono font-extrabold text-sm text-messo-text">${esc(utr)}</p>
+                    <p class="text-xs font-extrabold text-messo-green mt-0.5">Total: ${fmtINR(o.totalAmount)}</p>
+                  </div>
+                  <button type="button" onclick="copyText('${esc(utr)}', 'UTR copied!')" class="min-h-0 h-9 px-3 rounded-lg bg-white border border-messo-primary text-messo-primary text-xs font-bold shrink-0">Copy UTR</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-2 border-t border-messo-border">
+                <button type="button" onclick="updateOrderStatus('${esc(o.id)}', 'Verified')" class="min-h-0 h-9 px-3 rounded-lg bg-messo-green text-white text-xs font-bold">Verify Payment</button>
+                <button type="button" onclick="updateOrderStatus('${esc(o.id)}', 'Shipped')" class="min-h-0 h-9 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Mark Shipped</button>
+                <button type="button" onclick="updateOrderStatus('${esc(o.id)}', 'Delivered')" class="min-h-0 h-9 px-3 rounded-lg bg-emerald-700 text-white text-xs font-bold">Delivered</button>
+                <button type="button" onclick="updateOrderStatus('${esc(o.id)}', 'Cancelled')" class="min-h-0 h-9 px-3 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Cancel</button>
+                ${cleanPhone ? `<a href="${waHref}" target="_blank" rel="noopener" class="h-9 px-3 rounded-lg bg-[#25D366] text-white text-xs font-bold inline-flex items-center">WhatsApp</a>` : ''}
+                <button type="button" onclick="deleteOrder('${esc(o.id)}')" class="min-h-0 h-9 px-3 rounded-lg bg-red-50 text-messo-red text-xs font-bold ml-auto">Delete</button>
+              </div>
+            </article>`;
+        }).join('');
+      };
+
+      window.updateOrderStatus = async function (id, status) {
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('orders').doc(id).update({ status });
+        } else {
+          const o = state.orders.find((x) => x.id === id);
+          if (o) { o.status = status; writeLS(LS.ORDERS, state.orders); renderAll(); }
+        }
+        toast(`Order marked as ${status}`);
+      };
+
+      window.deleteOrder = async function (id) {
+        const ok = await confirmDialog('Delete Order?', 'Remove this order record permanently?', 'Delete');
+        if (!ok) return;
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('orders').doc(id).delete();
+        } else {
+          state.orders = state.orders.filter((x) => x.id !== id);
+          writeLS(LS.ORDERS, state.orders);
+          renderAll();
+        }
+        toast('Order deleted', 'info');
+      };
+
+      // =========================================================
+      // SETTINGS, QR PREVIEW, PIN, BACKUP
+      // =========================================================
+      function populateSettingsForm() {
+        $('set-store-name').value = state.settings.storeName || 'Messo';
+        $('set-payee-name').value = state.settings.payeeName || 'Messo Store';
+        $('set-upi-id').value = state.settings.upiId || 'gamanarampatel5153-4@okaxis';
+        $('set-whatsapp').value = state.settings.whatsappNumber || '';
+        $('set-gpay').checked = state.settings.enableGPay !== false;
+        $('set-phonepe').checked = state.settings.enablePhonePe !== false;
+        $('set-paytm').checked = state.settings.enablePaytm !== false;
+        checkPayeeWarning();
+      }
+
+      window.checkPayeeWarning = function () {
+        $('payee-warning').classList.toggle('hidden', !!$('set-payee-name').value.trim());
+      };
+
+      window.generateTestQr = function () {
+        const upi = ($('set-upi-id').value || '').trim();
+        const pn = ($('set-payee-name').value || 'Messo Store').trim();
+        if (!upi) { toast('Enter a UPI ID first', 'err'); return; }
+        const uri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(pn)}&am=1.00&cu=INR`;
+        $('qr-preview-uri').textContent = uri;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(uri)}`;
+        $('qr-preview-box').innerHTML = `<img src="${qrUrl}" alt="Test UPI QR" class="w-full h-full object-contain p-1" />`;
+      };
+
+      window.savePaymentSettings = async function () {
+        const updated = {
+          ...state.settings,
+          storeName: ($('set-store-name').value || 'Messo').trim(),
+          payeeName: ($('set-payee-name').value || 'Messo Store').trim(),
+          upiId: ($('set-upi-id').value || '').trim(),
+          whatsappNumber: ($('set-whatsapp').value || '').replace(/\D/g, '').slice(-10),
+          enableGPay: $('set-gpay').checked,
+          enablePhonePe: $('set-phonepe').checked,
+          enablePaytm: $('set-paytm').checked,
+          updatedAt: new Date().toISOString()
+        };
+        state.settings = updated;
+        writeLS(LS.SETTINGS, updated);
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('settings').doc('store').set(updated, { merge: true });
+        }
+        toast('Payment settings saved!');
+      };
+
+      window.changeAdminPin = async function () {
+        const cur = $('pin-current').value.trim();
+        const nw = $('pin-new').value.trim();
+        const cf = $('pin-confirm').value.trim();
+        if (cur !== getActivePin()) { toast('Current PIN is incorrect', 'err'); return; }
+        if (!/^\d{4}$/.test(nw)) { toast('New PIN must be exactly 4 digits', 'err'); return; }
+        if (nw !== cf) { toast('New PIN and confirm PIN do not match', 'err'); return; }
+
+        state.settings.adminPin = nw;
+        localStorage.setItem(LS.PIN, nw);
+        writeLS(LS.SETTINGS, state.settings);
+        if (state.firebaseActive && state.db) {
+          await state.db.collection('settings').doc('store').set({ adminPin: nw, updatedAt: new Date().toISOString() }, { merge: true });
+        }
+        $('pin-current').value = ''; $('pin-new').value = ''; $('pin-confirm').value = '';
+        toast('Admin PIN updated successfully!');
+      };
+
+      window.copyText = function (text, successMsg = 'Copied!') {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); toast(successMsg); } catch { toast('Copy failed', 'err'); }
+        document.body.removeChild(ta);
+      };
+
+      window.copySchemaSummary = function () {
+        window.copyText($('schema-summary-text').textContent, 'Schema summary copied!');
+      };
+
+      window.exportProductsJson = function () {
+        const blob = new Blob([JSON.stringify(state.products, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'messo-products-backup.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('Exported products JSON!');
+      };
+
+      window.importProductsJson = function (e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = async (ev) => {
+          try {
+            const arr = JSON.parse(ev.target.result);
+            if (!Array.isArray(arr)) throw new Error('File must be a JSON array');
+            if (state.firebaseActive && state.db) {
+              for (const item of arr) {
+                const { id, ...rest } = item;
+                await state.db.collection('products').add({ ...rest, createdAt: rest.createdAt || new Date().toISOString() });
+              }
+            } else {
+              state.products = [...arr.map((it, i) => ({ id: it.id || ('imp_' + Date.now() + '_' + i), ...it })), ...state.products];
+              writeLS(LS.PRODUCTS, state.products);
+              renderAll();
+            }
+            toast(`Imported ${arr.length} products!`);
+          } catch (err) {
+            toast('Import error: ' + err.message, 'err');
+          }
+          e.target.value = '';
+        };
+        r.readAsText(f);
+      };
+
+      window.confirmClearLocalData = async function () {
+        const ok = await confirmDialog('Clear All Local Data?', 'This removes locally cached products, orders, and settings from this browser.', 'Clear Data');
+        if (!ok) return;
+        localStorage.removeItem(LS.PRODUCTS);
+        localStorage.removeItem(LS.ORDERS);
+        localStorage.removeItem(LS.SETTINGS);
+        if (!state.firebaseActive) loadLocalData();
+        toast('Local data cleared', 'info');
+      };
+
+      // Boot
+      initFirebaseIfConfigured();
+    })();
+  </script>
+</body>
+</html>
