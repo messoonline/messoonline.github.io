@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Messo — Online Shopping</title>
+  <meta name="description" content="Messo Online Shopping — Lowest Prices, Best Quality, Free Delivery & Safe UPI Payments." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans + Noto Sans Devanagari -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- QRious CDN for Dynamic UPI QR Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <!-- Firebase JS SDK v10.12.2 Compat via CDN -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            messo: {
+              primary: '#9f2089',
+              dark: '#701360',
+              pink: '#f43397',
+              tint: '#fce4f1',
+              bg: '#f8f8fb',
+              green: '#038d63',
+              greenTint: '#e6f7f1'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans Devanagari"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #f8f8fb;
+      color: #1f2937;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+      overflow-x: hidden;
+    }
+    /* Custom scrollbar hiding for horizontal chips & thumbnails */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Two-line clamp for product titles */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Slide-up animation for mobile bottom sheets */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Fade in */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Shimmer loading skeleton */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #ececf1 25%, #f5f5f8 50%, #ececf1 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+
+    /* Responsive video container */
+    .video-embed-box {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%;
+      background: #111827;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .video-embed-box.reel-ratio {
+      padding-bottom: 125%;
+      max-height: 460px;
+    }
+    .video-embed-box iframe,
+    .video-embed-box video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="bg-messo-bg text-gray-800 antialiased pb-16 md:pb-6">
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-white shadow-sm border-b border-gray-100">
+    <!-- Top Brand & My Orders Row -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <a href="#" onclick="resetFilters(event)" class="flex items-center gap-2 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-messo-primary to-messo-pink flex items-center justify-center shadow-sm">
+          <span class="text-white font-extrabold text-xl leading-none tracking-tight">M</span>
+        </div>
+        <div class="leading-tight">
+          <div id="headerStoreName" class="text-lg font-extrabold text-messo-primary tracking-tight">Messo</div>
+          <div id="headerTagline" class="text-[10px] font-medium text-gray-500 -mt-0.5">Lowest Prices • Best Quality</div>
+        </div>
+      </a>
+
+      <!-- Desktop Search Bar -->
+      <div class="hidden md:flex flex-1 max-w-xl mx-6 relative">
+        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z"/>
+        </svg>
+        <input id="searchInputDesktop" type="search" placeholder="Search Saree, Kurti, Kitchen Rack, Gadgets..."
+               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none text-sm transition"
+               oninput="handleSearch(this.value)" />
+      </div>
+
+      <!-- Right Actions: My Orders -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openOrdersModal()"
+                class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-messo-tint text-messo-dark hover:bg-pink-200/70 transition text-xs font-bold relative">
+          <svg class="w-4 h-4 text-messo-primary" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+          </svg>
+          <span>My Orders</span>
+          <span id="orderCountBadge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-messo-primary text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search Bar -->
+    <div class="md:hidden px-3 pb-2.5">
+      <div class="relative">
+        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z"/>
+        </svg>
+        <input id="searchInputMobile" type="search" placeholder="Search by Product, Category..."
+               class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none text-sm transition"
+               oninput="handleSearch(this.value)" />
+      </div>
+    </div>
+
+    <!-- Category Filter Pills -->
+    <div id="categoryBar" class="max-w-7xl mx-auto px-3 sm:px-5 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <!-- Auto-populated from Firestore products -->
+    </div>
+  </header>
+
+  <!-- ==================== TRUST BANNER ==================== -->
+  <div class="bg-gradient-to-r from-messo-dark via-messo-primary to-messo-pink text-white">
+    <div class="max-w-7xl mx-auto px-3 py-2 flex items-center justify-center flex-wrap gap-x-4 gap-y-1 text-[11px] sm:text-xs font-semibold tracking-wide">
+      <span class="flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-yellow-300" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        Lowest Prices
+      </span>
+      <span class="opacity-60">•</span>
+      <span class="flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        Free Delivery
+      </span>
+      <span class="opacity-60">•</span>
+      <span class="flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-pink-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        Safe UPI Payments
+      </span>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-7xl mx-auto px-2.5 sm:px-5 pt-4 pb-8">
+    <!-- Section Title & Sync Indicator -->
+    <div class="flex items-center justify-between px-1 mb-3">
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold text-gray-900">Products For You</h1>
+        <p id="productCountLabel" class="text-[11px] text-gray-500">Loading store inventory...</p>
+      </div>
+      <div id="syncStatusPill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-gray-200 text-[11px] font-medium text-gray-500">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>Connecting...</span>
+      </div>
+    </div>
+
+    <!-- Loading Skeleton Grid -->
+    <div id="loadingSkeleton" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      <div class="bg-white rounded-2xl overflow-hidden border border-gray-100 p-2">
+        <div class="aspect-square rounded-xl skeleton mb-2.5"></div>
+        <div class="h-3.5 w-4/5 skeleton rounded mb-2"></div>
+        <div class="h-4 w-1/2 skeleton rounded mb-2"></div>
+        <div class="h-5 w-20 skeleton rounded-full"></div>
+      </div>
+      <div class="bg-white rounded-2xl overflow-hidden border border-gray-100 p-2">
+        <div class="aspect-square rounded-xl skeleton mb-2.5"></div>
+        <div class="h-3.5 w-4/5 skeleton rounded mb-2"></div>
+        <div class="h-4 w-1/2 skeleton rounded mb-2"></div>
+        <div class="h-5 w-20 skeleton rounded-full"></div>
+      </div>
+      <div class="bg-white rounded-2xl overflow-hidden border border-gray-100 p-2 hidden sm:block">
+        <div class="aspect-square rounded-xl skeleton mb-2.5"></div>
+        <div class="h-3.5 w-4/5 skeleton rounded mb-2"></div>
+        <div class="h-4 w-1/2 skeleton rounded mb-2"></div>
+        <div class="h-5 w-20 skeleton rounded-full"></div>
+      </div>
+      <div class="bg-white rounded-2xl overflow-hidden border border-gray-100 p-2 hidden lg:block">
+        <div class="aspect-square rounded-xl skeleton mb-2.5"></div>
+        <div class="h-3.5 w-4/5 skeleton rounded mb-2"></div>
+        <div class="h-4 w-1/2 skeleton rounded mb-2"></div>
+        <div class="h-5 w-20 skeleton rounded-full"></div>
+      </div>
+    </div>
+
+    <!-- Empty State Card (Zero dummy products) -->
+    <div id="emptyState" class="hidden max-w-md mx-auto my-8 bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-messo-tint flex items-center justify-center">
+        <svg class="w-8 h-8 text-messo-primary" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+        </svg>
+      </div>
+      <h2 class="text-base font-bold text-gray-900 mb-1.5">स्टोर में अभी कोई प्रोडक्ट जोड़ा नहीं गया है</h2>
+      <p class="text-sm text-gray-500">जल्द ही नए ऑफर आएँगे! कृपया थोड़ी देर बाद फिर से चेक करें।</p>
+    </div>
+
+    <!-- No Search Match State -->
+    <div id="noMatchState" class="hidden max-w-md mx-auto my-8 bg-white rounded-3xl border border-gray-100 shadow-sm p-7 text-center">
+      <div class="text-3xl mb-2">🔍</div>
+      <h2 class="text-sm font-bold text-gray-900 mb-1">कोई मिलता-जुलता प्रोडक्ट नहीं मिला</h2>
+      <p class="text-xs text-gray-500 mb-4">दूसरा नाम या कैटेगरी चुनकर खोजें।</p>
+      <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-messo-primary text-white text-xs font-bold hover:bg-messo-dark transition">
+        सभी प्रोडक्ट देखें
+      </button>
+    </div>
+
+    <!-- Product Grid -->
+    <div id="productGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4"></div>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="max-w-7xl mx-auto px-4 py-6 border-t border-gray-200/80 text-center text-xs text-gray-500">
+    <div class="font-bold text-messo-primary text-sm mb-1" id="footerStoreName">Messo — Online Shopping</div>
+    <p>Quality Products • Best Prices • Fast Dispatch</p>
+  </footer>
+
+  <!-- ==================== PRODUCT DETAIL MODAL ==================== -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-[2px] animate-fade-in">
+    <div class="absolute inset-0" onclick="closeProductModal()"></div>
+    <div class="relative w-full md:max-w-2xl bg-white rounded-t-3xl md:rounded-3xl max-h-[93vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <!-- Top Drag Handle & Close -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-white sticky top-0 z-10">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="pdCategoryBadge" class="px-2.5 py-0.5 rounded-full bg-messo-tint text-messo-primary text-[11px] font-bold truncate"></span>
+        </div>
+        <button onclick="closeProductModal()" aria-label="Close"
+                class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="overflow-y-auto flex-1 px-4 pt-3 pb-24">
+        <!-- 1. Multi-Photo Image Gallery -->
+        <div class="relative w-full aspect-square sm:aspect-[4/3] bg-gray-50 rounded-2xl overflow-hidden border border-gray-100">
+          <img id="pdMainImage" src="" alt="Product" class="w-full h-full object-contain transition-opacity duration-200" />
+          <!-- Prev / Next Arrows -->
+          <button id="pdPrevBtn" onclick="changeGalleryImage(-1)" class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-gray-800 hover:bg-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <button id="pdNextBtn" onclick="changeGalleryImage(1)" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 shadow-md flex items-center justify-center text-gray-800 hover:bg-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <!-- Image Counter Pill -->
+          <div id="pdImageCounter" class="hidden absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/60 text-white text-[11px] font-semibold">1/1</div>
+        </div>
+
+        <!-- Thumbnail Strip -->
+        <div id="pdThumbnails" class="hidden flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- 2. VIDEO PREVIEW DIRECTLY BELOW THE PRODUCT PHOTO -->
+        <div id="pdVideoSection" class="hidden mt-4 p-3 rounded-2xl bg-gray-50 border border-gray-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold text-gray-800">
+              <span class="w-5 h-5 rounded-full bg-messo-tint text-messo-primary flex items-center justify-center">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              </span>
+              Product Video
+            </div>
+            <span id="pdVideoSourceLabel" class="text-[10px] font-semibold text-gray-500"></span>
+          </div>
+          <div id="pdVideoContainer"></div>
+          <div id="pdVideoFallbackLink" class="hidden mt-2.5 text-center"></div>
+        </div>
+
+        <!-- 3. Product Info -->
+        <div class="mt-4">
+          <h2 id="pdTitle" class="text-base sm:text-lg font-bold text-gray-900 leading-snug"></h2>
+
+          <!-- Price Row -->
+          <div class="flex items-baseline flex-wrap gap-2 mt-2">
+            <span id="pdPrice" class="text-2xl font-extrabold text-gray-900"></span>
+            <span id="pdMrp" class="text-sm text-gray-400 line-through"></span>
+            <span id="pdDiscount" class="px-2 py-0.5 rounded-md bg-messo-greenTint text-messo-green text-xs font-extrabold"></span>
+          </div>
+
+          <!-- Pills Row: Rating, Free Delivery, Stock -->
+          <div class="flex items-center flex-wrap gap-2 mt-2.5">
+            <span id="pdRating" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-messo-green text-white text-xs font-bold"></span>
+            <span id="pdFreeDelivery" class="hidden px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold">Free Delivery</span>
+            <span id="pdStockBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"></span>
+          </div>
+
+          <!-- Quantity Selector -->
+          <div class="mt-4 p-3 rounded-2xl bg-messo-bg border border-gray-100 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-gray-800">Quantity (मात्रा)</div>
+              <div class="text-[11px] text-gray-500">Total: <span id="pdQtyTotal" class="font-bold text-messo-primary"></span></div>
+            </div>
+            <div class="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-2 py-1">
+              <button onclick="updatePdQty(-1)" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 font-bold text-gray-700 flex items-center justify-center">−</button>
+              <span id="pdQtyValue" class="w-6 text-center font-extrabold text-sm">1</span>
+              <button onclick="updatePdQty(1)" class="w-7 h-7 rounded-lg bg-messo-tint hover:bg-pink-200 font-bold text-messo-primary flex items-center justify-center">+</button>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="mt-4">
+            <h3 class="text-xs font-extrabold text-gray-800 uppercase tracking-wide mb-1.5">Product Details</h3>
+            <div id="pdDescription" class="text-sm text-gray-600 leading-relaxed whitespace-pre-line bg-gray-50 p-3.5 rounded-2xl border border-gray-100"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Action Bar -->
+      <div class="p-3 bg-white border-t border-gray-100 flex items-center gap-3 sticky bottom-0">
+        <div class="leading-tight pl-1">
+          <div class="text-[10px] text-gray-500 font-medium">Total Payable</div>
+          <div id="pdBottomTotal" class="text-lg font-extrabold text-gray-900"></div>
+        </div>
+        <button id="pdBuyNowBtn" onclick="openCheckoutModal()"
+                class="flex-1 py-3 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white font-extrabold text-sm shadow-md hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <span>Buy Now • ऑर्डर करें</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHECKOUT & UPI PAYMENT MODAL ==================== -->
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-[2px] animate-fade-in">
+    <div class="absolute inset-0" onclick="closeCheckoutModal()"></div>
+    <div class="relative w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <!-- Header -->
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10">
+        <div class="flex items-center gap-2">
+          <button id="checkoutBackBtn" onclick="checkoutBackStep()" class="hidden w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div>
+            <h2 id="checkoutModalTitle" class="text-sm font-extrabold text-gray-900">Delivery Details</h2>
+            <p id="checkoutStepLabel" class="text-[10px] text-gray-500 font-medium">Step 1 of 3</p>
+          </div>
+        </div>
+        <button onclick="closeCheckoutModal()" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Step Progress Bar -->
+      <div class="w-full h-1 bg-gray-100">
+        <div id="checkoutProgress" class="h-full bg-gradient-to-r from-messo-primary to-messo-pink transition-all duration-300" style="width: 33.3%;"></div>
+      </div>
+
+      <!-- Scrollable Content -->
+      <div class="overflow-y-auto flex-1 p-4 space-y-4">
+        <!-- Mini Order Summary (Shown on Step 1 & 2) -->
+        <div id="checkoutMiniSummary" class="flex items-center gap-3 p-2.5 rounded-2xl bg-messo-bg border border-gray-100">
+          <img id="coThumb" src="" alt="" class="w-14 h-14 rounded-xl object-cover bg-white border border-gray-200 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div id="coTitle" class="text-xs font-bold text-gray-800 line-clamp-2"></div>
+            <div class="flex items-center justify-between mt-1">
+              <span id="coQtyText" class="text-[11px] text-gray-500"></span>
+              <span id="coTotalText" class="text-sm font-extrabold text-messo-primary"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Error Box -->
+        <div id="coErrorBox" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
+
+        <!-- STEP 1: DELIVERY DETAILS -->
+        <div id="coStep1" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Full Name (पूरा नाम) *</label>
+            <input id="coName" type="text" placeholder="e.g. Rahul Sharma"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Mobile Number (10 अंक) *</label>
+            <input id="coPhone" type="tel" maxlength="10" inputmode="numeric" placeholder="9876543210"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Full Address (मकान नं., गली, मोहल्ला) *</label>
+            <textarea id="coAddress" rows="2" placeholder="House No, Street, Area, Landmark"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">City (शहर) *</label>
+              <input id="coCity" type="text" placeholder="Jaipur"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Pincode (6 अंक) *</label>
+              <input id="coPincode" type="tel" maxlength="6" inputmode="numeric" placeholder="302001"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-messo-primary focus:ring-2 focus:ring-messo-tint outline-none" />
+            </div>
+          </div>
+
+          <button onclick="proceedToPaymentStep()"
+                  class="w-full py-3.5 rounded-xl bg-gradient-to-r from-messo-primary to-messo-pink text-white font-extrabold text-sm shadow-md hover:opacity-95 transition mt-2">
+            Continue to Payment →
+          </button>
+        </div>
+
+        <!-- STEP 2 & 3: UPI PAYMENT & VERIFICATION LOCK -->
+        <div id="coStep2" class="hidden space-y-4">
+          <!-- Unconfigured UPI Notice -->
+          <div id="upiNotConfiguredBox" class="hidden p-5 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+            <div class="text-2xl mb-2">⏳</div>
+            <p class="text-sm font-bold text-amber-900">पेमेंट सेटअप अभी पूरा हो रहा है</p>
+            <p class="text-xs text-amber-700 mt-1">कृपया थोड़ी देर में प्रयास करें।</p>
+          </div>
+
+          <!-- Active UPI Payment Box -->
+          <div id="upiActiveBox" class="space-y-4">
+            <div class="p-4 rounded-2xl bg-gradient-to-b from-messo-tint/60 to-white border border-pink-100 text-center">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Pay To Verified Merchant</div>
+              <div id="coPayeeName" class="text-base font-extrabold text-messo-dark mt-0.5">Messo Store</div>
+              <div id="coPayAmount" class="text-2xl font-extrabold text-gray-900 mt-1"></div>
+              <div class="text-[10px] text-gray-500 mt-0.5">Order ID: <span id="coOrderIdDisplay" class="font-bold text-gray-700"></span></div>
+
+              <!-- Dynamic QR Canvas -->
+              <div class="mt-3 inline-flex p-3 bg-white rounded-2xl shadow-sm border border-gray-200">
+                <canvas id="upiQrCanvas" class="w-44 h-44"></canvas>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-2">किसी भी UPI ऐप से QR स्कैन करें या नीचे बटन पर टैप करें</p>
+
+              <!-- One-Tap Intent Buttons -->
+              <div class="grid grid-cols-2 gap-2 mt-3">
+                <a id="btnGpay" href="#" class="py-2.5 px-3 rounded-xl bg-white border border-gray-200 shadow-xs text-xs font-bold text-gray-800 hover:border-messo-primary transition">Google Pay</a>
+                <a id="btnPhonepe" href="#" class="py-2.5 px-3 rounded-xl bg-purple-600 text-white shadow-xs text-xs font-bold hover:bg-purple-700 transition">PhonePe</a>
+                <a id="btnPaytm" href="#" class="py-2.5 px-3 rounded-xl bg-sky-500 text-white shadow-xs text-xs font-bold hover:bg-sky-600 transition">Paytm</a>
+                <a id="btnUpiAny" href="#" class="py-2.5 px-3 rounded-xl bg-messo-primary text-white shadow-xs text-xs font-bold hover:bg-messo-dark transition">Any UPI App</a>
+              </div>
+            </div>
+
+            <!-- Step 3: Payment Verification Lock -->
+            <div class="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-messo-green text-white text-xs font-extrabold flex items-center justify-center">✓</span>
+                <h3 class="text-xs font-extrabold text-gray-900">Step 3: Payment Verification (UTR डालें)</h3>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-gray-700 mb-1.5">आपने किस ऐप से पेमेंट किया?</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="selectPayApp('PhonePe', this)" class="pay-app-btn py-2 rounded-lg border border-gray-300 bg-white text-[11px] font-bold text-gray-700">PhonePe</button>
+                  <button type="button" onclick="selectPayApp('Google Pay', this)" class="pay-app-btn py-2 rounded-lg border border-gray-300 bg-white text-[11px] font-bold text-gray-700">GPay</button>
+                  <button type="button" onclick="selectPayApp('Paytm', this)" class="pay-app-btn py-2 rounded-lg border border-gray-300 bg-white text-[11px] font-bold text-gray-700">Paytm</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-gray-700 mb-1">12-Digit UTR / Transaction Ref No. *</label>
+                <input id="coUtr" type="tel" maxlength="12" inputmode="numeric" placeholder="e.g. 412345678901"
+                       oninput="validateUtrInput(this)"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-mono tracking-wider focus:border-messo-green focus:ring-2 focus:ring-emerald-100 outline-none" />
+                <p class="text-[10px] text-gray-500 mt-1">पेमेंट सफल होने के बाद रसीद में दिखने वाला 12 अंकों का UTR नंबर यहाँ डालें।</p>
+              </div>
+
+              <button id="confirmOrderBtn" disabled onclick="submitOrder()"
+                      class="w-full py-3.5 rounded-xl bg-gray-300 text-gray-500 font-extrabold text-sm cursor-not-allowed transition">
+                🔒 Enter 12-Digit UTR to Confirm Order
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: ORDER SUCCESS SCREEN -->
+        <div id="coStepSuccess" class="hidden text-center py-4 space-y-4">
+          <div class="w-16 h-16 mx-auto rounded-full bg-messo-greenTint text-messo-green flex items-center justify-center">
+            <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <div>
+            <h3 class="text-lg font-extrabold text-gray-900">Order Placed! 🎉</h3>
+            <p class="text-xs text-gray-500 mt-1">आपका ऑर्डर सफलतापूर्वक दर्ज हो गया है।</p>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 text-left text-xs space-y-1.5">
+            <div class="flex justify-between"><span class="text-gray-500">Order ID:</span><span id="sucOrderId" class="font-extrabold text-messo-primary"></span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Product:</span><span id="sucTitle" class="font-bold text-gray-800 text-right max-w-[60%] truncate"></span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Total Amount:</span><span id="sucAmount" class="font-extrabold text-gray-900"></span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Status:</span><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Pending Verification</span></div>
+          </div>
+
+          <a id="sucWhatsappBtn" href="#" target="_blank" rel="noopener noreferrer"
+             class="hidden w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-700 transition">
+            Share Order on WhatsApp
+          </a>
+          <button onclick="closeCheckoutModal(); openOrdersModal();"
+                  class="w-full py-3 rounded-xl bg-messo-tint text-messo-dark font-bold text-xs hover:bg-pink-200 transition">
+            View My Orders
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MY ORDERS MODAL ==================== -->
+  <div id="ordersModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-[2px] animate-fade-in">
+    <div class="absolute inset-0" onclick="closeOrdersModal()"></div>
+    <div class="relative w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-extrabold text-gray-900">My Orders</h2>
+          <p class="text-[10px] text-gray-500">Live status synced from store</p>
+        </div>
+        <button onclick="closeOrdersModal()" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="ordersListContainer" class="overflow-y-auto flex-1 p-4 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST MESSAGE ==================== -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-gray-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /* ============================================================
+       1. PRE-EMBEDDED FIREBASE CONFIGURATION (messo-6463e)
+       ============================================================ */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyARjXRvHgyeWFWp-CpBtzfoToT1f3dTYrs",
+      authDomain: "messo-6463e.firebaseapp.com",
+      projectId: "messo-6463e",
+      storageBucket: "messo-6463e.firebasestorage.app",
+      messagingSenderId: "936985578750",
+      appId: "1:936985578750:web:bac53e412ae467cc5829af",
+      measurementId: "G-HHFXD8ESKM"
+    };
+
+    const LS_PRODUCTS = 'messo_products_v1';
+    const LS_SETTINGS = 'messo_settings_v1';
+    const LS_MY_ORDERS = 'messo_my_orders_v1';
+
+    const DEFAULT_SETTINGS = {
+      storeName: 'Messo',
+      tagline: 'Lowest Prices • Best Quality',
+      upiId: '',
+      payeeName: 'Messo Store',
+      whatsappNumber: ''
+    };
+
+    let db = null;
+    let allProducts = [];
+    let storeSettings = { ...DEFAULT_SETTINGS };
+    let activeCategory = 'All';
+    let searchQuery = '';
+
+    // Modal state
+    let currentProduct = null;
+    let galleryImages = [];
+    let galleryIndex = 0;
+    let pdQuantity = 1;
+    let currentOrderId = '';
+    let selectedPayApp = 'PhonePe';
+    let checkoutStep = 1;
+
+    /* ============================================================
+       2. SECURITY & HELPER UTILITIES
+       ============================================================ */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isSafeImageUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      const trimmed = url.trim();
+      return trimmed.startsWith('https://') ||
+             trimmed.startsWith('http://') ||
+             trimmed.startsWith('data:image/');
+    }
+
+    function isSafeHttpUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      const trimmed = url.trim();
+      return trimmed.startsWith('https://') || trimmed.startsWith('http://');
+    }
+
+    function formatINR(num) {
+      const n = Number(num) || 0;
+      return '₹' + n.toLocaleString('en-IN');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function setSyncPill(connected, label) {
+      const pill = document.getElementById('syncStatusPill');
+      if (!pill) return;
+      const dotColor = connected ? 'bg-emerald-500' : 'bg-amber-400';
+      pill.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span><span>${escapeHtml(label)}</span>`;
+    }
+
+    function readLocal(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function writeLocal(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) { /* quota ignore */ }
+    }
+
+    /* ============================================================
+       3. FIREBASE INITIALIZATION & REAL-TIME SYNC
+       ============================================================ */
+    function initApp() {
+      // Load local cached fallback first for instant paint
+      const cachedSettings = readLocal(LS_SETTINGS, null);
+      if (cachedSettings) applySettings(cachedSettings);
+
+      const cachedProducts = readLocal(LS_PRODUCTS, []);
+      if (Array.isArray(cachedProducts) && cachedProducts.length > 0) {
+        allProducts = cachedProducts.filter(p => p && p.active !== false);
+        renderCategories();
+        renderProducts();
+      }
+
+      updateOrdersBadge();
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        db = firebase.firestore();
+        setSyncPill(true, 'Live Store');
+        subscribeFirestore();
+      } catch (err) {
+        console.warn('Firebase fallback to localStorage:', err);
+        setSyncPill(false, 'Offline Mode');
+        document.getElementById('loadingSkeleton').classList.add('hidden');
+        renderProducts();
+      }
+    }
+
+    function subscribeFirestore() {
+      // Real-time Products Sync
+      db.collection('products').onSnapshot(
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((doc) => {
+            const data = doc.data() || {};
+            items.push({ id: doc.id, ...data });
+          });
+          // Filter active !== false and sort by createdAt desc
+          allProducts = items
+            .filter(p => p.active !== false)
+            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+          writeLocal(LS_PRODUCTS, allProducts);
+          document.getElementById('loadingSkeleton').classList.add('hidden');
+          setSyncPill(true, 'Live Synced');
+          renderCategories();
+          renderProducts();
+        },
+        (error) => {
+          console.warn('Products snapshot error:', error);
+          setSyncPill(false, 'Offline Mode');
+          document.getElementById('loadingSkeleton').classList.add('hidden');
+          renderProducts();
+        }
+      );
+
+      // Real-time Store Settings Sync
+      db.collection('settings').doc('store').onSnapshot(
+        (doc) => {
+          if (doc.exists) {
+            const data = doc.data() || {};
+            applySettings(data);
+            writeLocal(LS_SETTINGS, storeSettings);
+          }
+        },
+        (error) => {
+          console.warn('Settings snapshot error:', error);
+        }
+      );
+    }
+
+    function applySettings(data) {
+      storeSettings = {
+        storeName: (data.storeName && String(data.storeName).trim()) || DEFAULT_SETTINGS.storeName,
+        tagline: (data.tagline && String(data.tagline).trim()) || DEFAULT_SETTINGS.tagline,
+        upiId: (data.upiId && String(data.upiId).trim()) || '',
+        payeeName: (data.payeeName && String(data.payeeName).trim()) || DEFAULT_SETTINGS.payeeName,
+        whatsappNumber: (data.whatsappNumber && String(data.whatsappNumber).trim()) || ''
+      };
+      document.getElementById('headerStoreName').textContent = storeSettings.storeName;
+      document.getElementById('headerTagline').textContent = storeSettings.tagline;
+      document.getElementById('footerStoreName').textContent = `${storeSettings.storeName} — Online Shopping`;
+    }
+
+    /* ============================================================
+       4. CATEGORY CHIPS, SEARCH & PRODUCT GRID
+       ============================================================ */
+    function renderCategories() {
+      const bar = document.getElementById('categoryBar');
+      const cats = new Set(['All']);
+      allProducts.forEach(p => {
+        if (p.category && String(p.category).trim()) {
+          cats.add(String(p.category).trim());
+        }
+      });
+
+      if (!cats.has(activeCategory)) activeCategory = 'All';
+
+      bar.innerHTML = Array.from(cats).map(cat => {
+        const isActive = cat === activeCategory;
+        const cls = isActive
+          ? 'bg-messo-primary text-white border-messo-primary shadow-sm'
+          : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-messo-primary hover:text-messo-primary';
+        return `<button onclick="selectCategory('${escapeHtml(cat).replace(/'/g, "\\'")}')"
+                        class="px-3.5 py-1.5 rounded-full border text-xs font-bold whitespace-nowrap transition shrink-0 ${cls}">
+                  ${escapeHtml(cat)}
+                </button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+
+    function handleSearch(val) {
+      searchQuery = String(val || '').trim().toLowerCase();
+      // Sync both desktop & mobile search inputs
+      const d = document.getElementById('searchInputDesktop');
+      const m = document.getElementById('searchInputMobile');
+      if (d && d.value !== val) d.value = val;
+      if (m && m.value !== val) m.value = val;
+      renderProducts();
+    }
+
+    function resetFilters(e) {
+      if (e) e.preventDefault();
+      activeCategory = 'All';
+      searchQuery = '';
+      const d = document.getElementById('searchInputDesktop');
+      const m = document.getElementById('searchInputMobile');
+      if (d) d.value = '';
+      if (m) m.value = '';
+      renderCategories();
+      renderProducts();
+    }
+
+    function getCoverImage(p) {
+      if (Array.isArray(p.images) && p.images.length > 0 && isSafeImageUrl(p.images[0])) {
+        return p.images[0];
+      }
+      if (p.image && isSafeImageUrl(p.image)) {
+        return p.image;
+      }
+      return 'https://placehold.co/400x400/fce4f1/9f2089?text=Messo';
+    }
+
+    function renderProducts() {
+      const grid = document.getElementById('productGrid');
+      const emptyState = document.getElementById('emptyState');
+      const noMatchState = document.getElementById('noMatchState');
+      const countLabel = document.getElementById('productCountLabel');
+      const skeleton = document.getElementById('loadingSkeleton');
+
+      if (allProducts.length === 0) {
+        skeleton.classList.add('hidden');
+        grid.classList.add('hidden');
+        noMatchState.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        countLabel.textContent = '0 products available';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const filtered = allProducts.filter(p => {
+        const matchCat = activeCategory === 'All' || (p.category || '').trim() === activeCategory;
+        if (!matchCat) return false;
+        if (!searchQuery) return true;
+        const hay = `${p.title || ''} ${p.category || ''} ${p.description || ''}`.toLowerCase();
+        return hay.includes(searchQuery);
+      });
+
+      countLabel.textContent = `${filtered.length} product${filtered.length === 1 ? '' : 's'} available`;
+
+      if (filtered.length === 0) {
+        grid.classList.add('hidden');
+        noMatchState.classList.remove('hidden');
+        return;
+      }
+
+      noMatchState.classList.add('hidden');
+      grid.classList.remove('hidden');
+
+      grid.innerHTML = filtered.map(p => {
+        const img = getCoverImage(p);
+        const price = Number(p.price) || 0;
+        const mrp = Number(p.mrp) || 0;
+        const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+        const rating = Number(p.rating) > 0 ? Number(p.rating).toFixed(1) : '4.2';
+        const hasVideo = p.videoUrl && isSafeHttpUrl(p.videoUrl);
+        const isFreeDel = p.freeDelivery !== false;
+
+        return `
+          <article onclick="openProductModal('${escapeHtml(p.id).replace(/'/g, "\\'")}')"
+                   class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md transition cursor-pointer flex flex-col">
+            <div class="relative aspect-square bg-gray-50 overflow-hidden">
+              <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title)}"
+                   onerror="this.src='https://placehold.co/400x400/fce4f1/9f2089?text=Messo'"
+                   class="w-full h-full object-cover hover:scale-[1.03] transition duration-300" loading="lazy" />
+              ${hasVideo ? `
+                <span class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center shadow" title="Video Available">
+                  <svg class="w-3.5 h-3.5 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                </span>` : ''}
+            </div>
+            <div class="p-2.5 sm:p-3 flex flex-col flex-1">
+              <h3 class="text-xs sm:text-sm font-medium text-gray-800 line-clamp-2 min-h-[2.4em]">${escapeHtml(p.title || 'Product')}</h3>
+              <div class="flex items-baseline flex-wrap gap-1.5 mt-1.5">
+                <span class="text-base sm:text-lg font-extrabold text-gray-900">${formatINR(price)}</span>
+                ${mrp > price ? `<span class="text-[11px] text-gray-400 line-through">${formatINR(mrp)}</span>` : ''}
+                ${off > 0 ? `<span class="text-[10px] sm:text-[11px] font-extrabold text-messo-green">${off}% off</span>` : ''}
+              </div>
+              <div class="mt-auto pt-2 flex items-center justify-between gap-1 flex-wrap">
+                ${isFreeDel ? `<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold">Free Delivery</span>` : `<span></span>`}
+                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-messo-green text-white text-[10px] font-bold">
+                  ${rating} ★
+                </span>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    /* ============================================================
+       5. PRODUCT DETAIL MODAL, GALLERY & VIDEO EMBED
+       ============================================================ */
+    function openProductModal(productId) {
+      const p = allProducts.find(x => x.id === productId);
+      if (!p) return;
+      currentProduct = p;
+      pdQuantity = 1;
+
+      // Build images array
+      galleryImages = [];
+      if (Array.isArray(p.images)) {
+        p.images.forEach(u => {
+          if (isSafeImageUrl(u) && !galleryImages.includes(u)) galleryImages.push(u);
+        });
+      }
+      if (galleryImages.length === 0 && p.image && isSafeImageUrl(p.image)) {
+        galleryImages.push(p.image);
+      }
+      if (galleryImages.length === 0) {
+        galleryImages.push('https://placehold.co/600x600/fce4f1/9f2089?text=Messo');
+      }
+      galleryIndex = 0;
+      renderGallery();
+
+      // Category & Text Info
+      document.getElementById('pdCategoryBadge').textContent = p.category || 'Store Item';
+      document.getElementById('pdTitle').textContent = p.title || 'Product';
+      const price = Number(p.price) || 0;
+      const mrp = Number(p.mrp) || 0;
+      const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+      document.getElementById('pdPrice').textContent = formatINR(price);
+      const mrpEl = document.getElementById('pdMrp');
+      mrpEl.textContent = mrp > price ? formatINR(mrp) : '';
+      const discEl = document.getElementById('pdDiscount');
+      discEl.textContent = off > 0 ? `${off}% OFF` : '';
+      discEl.classList.toggle('hidden', off <= 0);
+
+      document.getElementById('pdRating').textContent = `${Number(p.rating) > 0 ? Number(p.rating).toFixed(1) : '4.2'} ★`;
+      document.getElementById('pdFreeDelivery').classList.toggle('hidden', p.freeDelivery === false);
+
+      const stock = p.stock === undefined || p.stock === null ? 99 : Number(p.stock);
+      const stockBadge = document.getElementById('pdStockBadge');
+      const buyBtn = document.getElementById('pdBuyNowBtn');
+      if (stock <= 0) {
+        stockBadge.textContent = 'Out of Stock';
+        stockBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700';
+        buyBtn.disabled = true;
+        buyBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        stockBadge.textContent = stock <= 5 ? `Only ${stock} left!` : 'In Stock';
+        stockBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-messo-green';
+        buyBtn.disabled = false;
+        buyBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+
+      document.getElementById('pdDescription').textContent = p.description || 'High quality product with fast dispatch and safe packaging.';
+      updatePdQtyUI();
+
+      // Render Video Preview directly below the product photo
+      renderProductVideo(p.videoUrl);
+
+      document.getElementById('productModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeProductModal() {
+      document.getElementById('productModal').classList.add('hidden');
+      document.getElementById('pdVideoContainer').innerHTML = ''; // stop playing video
+      document.body.style.overflow = '';
+    }
+
+    function renderGallery() {
+      const mainImg = document.getElementById('pdMainImage');
+      mainImg.src = galleryImages[galleryIndex];
+
+      const hasMulti = galleryImages.length > 1;
+      document.getElementById('pdPrevBtn').classList.toggle('hidden', !hasMulti);
+      document.getElementById('pdNextBtn').classList.toggle('hidden', !hasMulti);
+      const counter = document.getElementById('pdImageCounter');
+      counter.classList.toggle('hidden', !hasMulti);
+      counter.textContent = `${galleryIndex + 1}/${galleryImages.length}`;
+
+      const thumbStrip = document.getElementById('pdThumbnails');
+      if (!hasMulti) {
+        thumbStrip.classList.add('hidden');
+        thumbStrip.innerHTML = '';
+        return;
+      }
+      thumbStrip.classList.remove('hidden');
+      thumbStrip.innerHTML = galleryImages.map((src, i) => `
+        <button onclick="setGalleryImage(${i})"
+                class="w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition ${i === galleryIndex ? 'border-messo-primary shadow-sm' : 'border-gray-200 opacity-70 hover:opacity-100'}">
+          <img src="${escapeHtml(src)}" alt="Thumb ${i + 1}" class="w-full h-full object-cover" />
+        </button>`).join('');
+    }
+
+    function changeGalleryImage(dir) {
+      galleryIndex = (galleryIndex + dir + galleryImages.length) % galleryImages.length;
+      renderGallery();
+    }
+
+    function setGalleryImage(i) {
+      galleryIndex = i;
+      renderGallery();
+    }
+
+    function updatePdQty(delta) {
+      if (!currentProduct) return;
+      const maxStock = currentProduct.stock === undefined ? 20 : Math.max(1, Number(currentProduct.stock));
+      pdQuantity = Math.max(1, Math.min(maxStock, pdQuantity + delta));
+      updatePdQtyUI();
+    }
+
+    function updatePdQtyUI() {
+      if (!currentProduct) return;
+      const total = (Number(currentProduct.price) || 0) * pdQuantity;
+      document.getElementById('pdQtyValue').textContent = pdQuantity;
+      document.getElementById('pdQtyTotal').textContent = formatINR(total);
+      document.getElementById('pdBottomTotal').textContent = formatINR(total);
+    }
+
+    function renderProductVideo(rawUrl) {
+      const section = document.getElementById('pdVideoSection');
+      const container = document.getElementById('pdVideoContainer');
+      const fallback = document.getElementById('pdVideoFallbackLink');
+      const sourceLabel = document.getElementById('pdVideoSourceLabel');
+
+      container.innerHTML = '';
+      fallback.innerHTML = '';
+      fallback.classList.add('hidden');
+      sourceLabel.textContent = '';
+
+      if (!rawUrl || !isSafeHttpUrl(rawUrl)) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      const url = rawUrl.trim();
+      section.classList.remove('hidden');
+
+      // Case 1: Direct MP4 / WebM / MOV
+      if (/\.(mp4|webm|mov)(\?.*)?$/i.test(url)) {
+        sourceLabel.textContent = 'Direct Video';
+        container.innerHTML = `
+          <div class="video-embed-box">
+            <video controls playsinline preload="metadata" src="${escapeHtml(url)}"></video>
+          </div>`;
+        return;
+      }
+
+      // Case 2: YouTube / YouTube Shorts
+      const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,15})/);
+      if (ytMatch && ytMatch[1]) {
+        const videoId = ytMatch[1];
+        const isShort = /shorts\//i.test(url);
+        sourceLabel.textContent = isShort ? 'YouTube Shorts' : 'YouTube';
+        container.innerHTML = `
+          <div class="video-embed-box ${isShort ? 'reel-ratio' : ''}">
+            <iframe src="https://www.youtube.com/embed/${escapeHtml(videoId)}?rel=0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen loading="lazy"></iframe>
+          </div>`;
+        return;
+      }
+
+      // Case 3: Instagram Reel / Post
+      const igMatch = url.match(/instagram\.com\/(reel|p)\/([A-Za-z0-9_-]+)/i);
+      if (igMatch && igMatch[1] && igMatch[2]) {
+        const type = igMatch[1].toLowerCase();
+        const code = igMatch[2];
+        sourceLabel.textContent = 'Instagram Reel';
+        container.innerHTML = `
+          <div class="video-embed-box reel-ratio bg-white border border-gray-200">
+            <iframe src="https://www.instagram.com/${escapeHtml(type)}/${escapeHtml(code)}/embed/"
+                    allowfullscreen scrolling="no" loading="lazy"></iframe>
+          </div>`;
+        fallback.classList.remove('hidden');
+        fallback.innerHTML = `
+          <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white text-xs font-bold shadow-sm hover:opacity-95">
+            Instagram पर पूरा वीडियो देखें ↗
+          </a>`;
+        return;
+      }
+
+      // Fallback button for any other valid video URL
+      sourceLabel.textContent = 'External Video';
+      fallback.classList.remove('hidden');
+      fallback.innerHTML = `
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-messo-primary text-white text-xs font-bold">
+          वीडियो खोलें ↗
+        </a>`;
+    }
+
+    /* ============================================================
+       6. CHECKOUT & 3-STEP UPI PAYMENT VERIFICATION FLOW
+       ============================================================ */
+    function openCheckoutModal() {
+      if (!currentProduct) return;
+      checkoutStep = 1;
+      currentOrderId = 'MS-' + Math.floor(100000 + Math.random() * 900000);
+      selectedPayApp = 'PhonePe';
+
+      const total = (Number(currentProduct.price) || 0) * pdQuantity;
+      document.getElementById('coThumb').src = getCoverImage(currentProduct);
+      document.getElementById('coTitle').textContent = currentProduct.title || 'Product';
+      document.getElementById('coQtyText').textContent = `Qty: ${pdQuantity}`;
+      document.getElementById('coTotalText').textContent = formatINR(total);
+
+      document.getElementById('coUtr').value = '';
+      validateUtrInput(document.getElementById('coUtr'));
+      hideCoError();
+
+      showCheckoutStep(1);
+      document.getElementById('checkoutModal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkoutModal').classList.add('hidden');
+    }
+
+    function showCheckoutStep(step) {
+      checkoutStep = step;
+      document.getElementById('coStep1').classList.toggle('hidden', step !== 1);
+      document.getElementById('coStep2').classList.toggle('hidden', step !== 2);
+      document.getElementById('coStepSuccess').classList.toggle('hidden', step !== 3);
+      document.getElementById('checkoutMiniSummary').classList.toggle('hidden', step === 3);
+      document.getElementById('checkoutBackBtn').classList.toggle('hidden', step !== 2);
+
+      const titleEl = document.getElementById('checkoutModalTitle');
+      const labelEl = document.getElementById('checkoutStepLabel');
+      const progEl = document.getElementById('checkoutProgress');
+
+      if (step === 1) {
+        titleEl.textContent = 'Delivery Details';
+        labelEl.textContent = 'Step 1 of 3';
+        progEl.style.width = '33.3%';
+      } else if (step === 2) {
+        titleEl.textContent = 'UPI Payment & Verification';
+        labelEl.textContent = 'Step 2 & 3 of 3';
+        progEl.style.width = '80%';
+      } else {
+        titleEl.textContent = 'Order Confirmed';
+        labelEl.textContent = 'Completed';
+        progEl.style.width = '100%';
+      }
+    }
+
+    function checkoutBackStep() {
+      if (checkoutStep === 2) showCheckoutStep(1);
+    }
+
+    function showCoError(msg) {
+      const box = document.getElementById('coErrorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideCoError() {
+      document.getElementById('coErrorBox').classList.add('hidden');
+    }
+
+    function proceedToPaymentStep() {
+      hideCoError();
+      const name = document.getElementById('coName').value.trim();
+      const phone = document.getElementById('coPhone').value.trim();
+      const address = document.getElementById('coAddress').value.trim();
+      const city = document.getElementById('coCity').value.trim();
+      const pincode = document.getElementById('coPincode').value.trim();
+
+      if (name.length < 2) return showCoError('कृपया अपना पूरा नाम लिखें।');
+      if (!/^\d{10}$/.test(phone)) return showCoError('कृपया सही 10 अंकों का मोबाइल नंबर लिखें।');
+      if (address.length < 5) return showCoError('कृपया पूरा डिलीवरी पता लिखें।');
+      if (city.length < 2) return showCoError('कृपया अपने शहर का नाम लिखें।');
+      if (!/^\d{6}$/.test(pincode)) return showCoError('कृपया सही 6 अंकों का पिनकोड लिखें।');
+
+      // Setup UPI Box
+      const upiId = (storeSettings.upiId || '').trim();
+      const payeeName = (storeSettings.payeeName || 'Messo Store').trim();
+      const total = (Number(currentProduct.price) || 0) * pdQuantity;
+
+      const unconf = document.getElementById('upiNotConfiguredBox');
+      const active = document.getElementById('upiActiveBox');
+
+      if (!upiId) {
+        unconf.classList.remove('hidden');
+        active.classList.add('hidden');
+      } else {
+        unconf.classList.add('hidden');
+        active.classList.remove('hidden');
+
+        document.getElementById('coPayeeName').textContent = payeeName;
+        document.getElementById('coPayAmount').textContent = formatINR(total);
+        document.getElementById('coOrderIdDisplay').textContent = currentOrderId;
+
+        const baseParams = `pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${total}&cu=INR&tn=${encodeURIComponent(currentOrderId)}`;
+        const upiUri = `upi://pay?${baseParams}`;
+
+        document.getElementById('btnGpay').href = `tez://upi/pay?${baseParams}`;
+        document.getElementById('btnPhonepe').href = `phonepe://pay?${baseParams}`;
+        document.getElementById('btnPaytm').href = `paytmmp://pay?${baseParams}`;
+        document.getElementById('btnUpiAny').href = upiUri;
+
+        // Generate Dynamic QR with QRious
+        try {
+          new QRious({
+            element: document.getElementById('upiQrCanvas'),
+            value: upiUri,
+            size: 200,
+            level: 'M'
+          });
+        } catch (e) {
+          console.warn('QR error:', e);
+        }
+
+        // Default highlight PhonePe button
+        document.querySelectorAll('.pay-app-btn').forEach((b, idx) => {
+          if (idx === 0) selectPayApp('PhonePe', b);
+        });
+      }
+
+      showCheckoutStep(2);
+    }
+
+    function selectPayApp(appName, btn) {
+      selectedPayApp = appName;
+      document.querySelectorAll('.pay-app-btn').forEach(b => {
+        b.classList.remove('border-messo-primary', 'bg-messo-tint', 'text-messo-primary');
+        b.classList.add('border-gray-300', 'bg-white', 'text-gray-700');
+      });
+      if (btn) {
+        btn.classList.remove('border-gray-300', 'bg-white', 'text-gray-700');
+        btn.classList.add('border-messo-primary', 'bg-messo-tint', 'text-messo-primary');
+      }
+    }
+
+    function validateUtrInput(input) {
+      const cleaned = input.value.replace(/\D/g, '').slice(0, 12);
+      if (input.value !== cleaned) input.value = cleaned;
+
+      const btn = document.getElementById('confirmOrderBtn');
+      if (cleaned.length === 12) {
+        btn.disabled = false;
+        btn.className = 'w-full py-3.5 rounded-xl bg-messo-green text-white font-extrabold text-sm shadow-md hover:bg-emerald-700 transition cursor-pointer';
+        btn.textContent = '✓ Confirm Order • ऑर्डर पक्का करें';
+      } else {
+        btn.disabled = true;
+        btn.className = 'w-full py-3.5 rounded-xl bg-gray-300 text-gray-500 font-extrabold text-sm cursor-not-allowed transition';
+        btn.textContent = `🔒 Enter 12-Digit UTR (${cleaned.length}/12)`;
+      }
+    }
+
+    async function submitOrder() {
+      const utr = document.getElementById('coUtr').value.trim();
+      if (!/^\d{12}$/.test(utr)) {
+        return showCoError('कृपया सही 12 अंकों का UTR नंबर डालें।');
+      }
+
+      const btn = document.getElementById('confirmOrderBtn');
+      btn.disabled = true;
+      btn.textContent = 'Placing Order...';
+
+      const total = (Number(currentProduct.price) || 0) * pdQuantity;
+      const orderData = {
+        orderId: currentOrderId,
+        productId: currentProduct.id || '',
+        productTitle: currentProduct.title || 'Product',
+        productImage: getCoverImage(currentProduct),
+        price: Number(currentProduct.price) || 0,
+        quantity: pdQuantity,
+        totalAmount: total,
+        customerName: document.getElementById('coName').value.trim(),
+        phone: document.getElementById('coPhone').value.trim(),
+        address: document.getElementById('coAddress').value.trim(),
+        city: document.getElementById('coCity').value.trim(),
+        pincode: document.getElementById('coPincode').value.trim(),
+        paymentMethod: selectedPayApp,
+        utr: utr,
+        status: 'Pending Verification',
+        createdAt: Date.now()
+      };
+
+      try {
+        if (db) {
+          await db.collection('orders').doc(currentOrderId).set(orderData);
+        }
+      } catch (err) {
+        console.warn('Firestore order write fallback:', err);
+      }
+
+      // Always save a copy in customer's localStorage for My Orders
+      const myOrders = readLocal(LS_MY_ORDERS, []);
+      myOrders.unshift(orderData);
+      writeLocal(LS_MY_ORDERS, myOrders.slice(0, 30));
+      updateOrdersBadge();
+
+      // Populate Success Screen
+      document.getElementById('sucOrderId').textContent = orderData.orderId;
+      document.getElementById('sucTitle').textContent = orderData.productTitle;
+      document.getElementById('sucAmount').textContent = formatINR(orderData.totalAmount);
+
+      const waBtn = document.getElementById('sucWhatsappBtn');
+      const waNum = (storeSettings.whatsappNumber || '').replace(/\D/g, '');
+      if (waNum.length >= 10) {
+        const msg = `Hi! I placed an order on ${storeSettings.storeName}.\nOrder ID: ${orderData.orderId}\nProduct: ${orderData.productTitle} (x${orderData.quantity})\nTotal: ₹${orderData.totalAmount}\nUTR: ${orderData.utr}`;
+        waBtn.href = `https://wa.me/${waNum.length === 10 ? '91' + waNum : waNum}?text=${encodeURIComponent(msg)}`;
+        waBtn.classList.remove('hidden');
+      } else {
+        waBtn.classList.add('hidden');
+      }
+
+      showCheckoutStep(3);
+      showToast('Order placed successfully!');
+    }
+
+    /* ============================================================
+       7. MY ORDERS MODAL (WITH LIVE FIRESTORE STATUS CHECK)
+       ============================================================ */
+    function updateOrdersBadge() {
+      const orders = readLocal(LS_MY_ORDERS, []);
+      const badge = document.getElementById('orderCountBadge');
+      if (orders.length > 0) {
+        badge.textContent = orders.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function openOrdersModal() {
+      document.getElementById('ordersModal').classList.remove('hidden');
+      const container = document.getElementById('ordersListContainer');
+      const localOrders = readLocal(LS_MY_ORDERS, []);
+
+      if (localOrders.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10">
+            <div class="text-3xl mb-2">📦</div>
+            <div class="text-sm font-bold text-gray-800">अभी कोई ऑर्डर नहीं है</div>
+            <p class="text-xs text-gray-500 mt-1">आप जो भी ऑर्डर करेंगे वह यहाँ दिखेगा।</p>
+          </div>`;
+        return;
+      }
+
+      renderOrdersList(localOrders);
+
+      // Live refresh statuses from Firestore if available
+      if (db) {
+        const updated = await Promise.all(localOrders.map(async (ord) => {
+          try {
+            const doc = await db.collection('orders').doc(ord.orderId).get();
+            if (doc.exists) {
+              const live = doc.data();
+              return { ...ord, status: live.status || ord.status };
+            }
+          } catch (e) { /* keep local */ }
+          return ord;
+        }));
+        writeLocal(LS_MY_ORDERS, updated);
+        renderOrdersList(updated);
+      }
+    }
+
+    function renderOrdersList(orders) {
+      const container = document.getElementById('ordersListContainer');
+      container.innerHTML = orders.map(o => {
+        const st = (o.status || 'Pending Verification');
+        let badgeCls = 'bg-amber-100 text-amber-800';
+        if (/confirm|approve|paid/i.test(st)) badgeCls = 'bg-emerald-100 text-emerald-800';
+        else if (/ship|dispatch/i.test(st)) badgeCls = 'bg-blue-100 text-blue-800';
+        else if (/deliver/i.test(st)) badgeCls = 'bg-green-100 text-green-900';
+        else if (/cancel|reject/i.test(st)) badgeCls = 'bg-red-100 text-red-700';
+
+        return `
+          <div class="p-3 rounded-2xl bg-gray-50 border border-gray-200/80 flex gap-3">
+            <img src="${escapeHtml(o.productImage || 'https://placehold.co/100x100/fce4f1/9f2089?text=M')}"
+                 alt="" class="w-16 h-16 rounded-xl object-cover bg-white border border-gray-200 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-messo-primary">${escapeHtml(o.orderId)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeCls}">${escapeHtml(st)}</span>
+              </div>
+              <div class="text-xs font-bold text-gray-800 truncate mt-0.5">${escapeHtml(o.productTitle)}</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">Qty: ${escapeHtml(o.quantity)} • <span class="font-bold text-gray-800">${formatINR(o.totalAmount)}</span></div>
+              <div class="text-[10px] text-gray-400 mt-0.5">UTR: ${escapeHtml(o.utr || '—')}</div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function closeOrdersModal() {
+      document.getElementById('ordersModal').classList.add('hidden');
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
